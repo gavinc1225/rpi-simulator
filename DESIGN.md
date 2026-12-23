@@ -104,3 +104,18 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
 - **History**: eight dates, one at a time, each marked on the plan. The Brooklyn Bridge and the first Ferris wheel appear at the plan's own scale.
 - **Look**: one red (`--red`), one warm white (`--ink`), drafting letters for the interface, Alegreya Sans for the passport's stories. Square corners, no gradients, no decoration that does not carry information. The passport is the reverse print: red contour lines on white.
 - **No flight behind the title any more**: nothing is rendered until Start, which spares the battery.
+
+## Round 8: quieter in the game
+
+- **Asked for**: the red menus were too much. Translucent black panels with small red details, after mitsimulator.vercel.app; smaller key hints; nothing that intrudes on the view. The red title screen stays.
+- **Look**: `--panel` (half-clear black) for things over the game, `--glass` for open menus, warm white text, `--rose` for headings and key letters, solid red only for the one main button. No blur behind panels: it is slow on phones.
+- **Hints**: on the ground only "H controls" stays. The full list shows for the first 14 seconds of the very first visit, and each other move explains itself three times. Settings has Small, All and Hidden.
+- **A swing that finds nothing says nothing.** The user tried a small message there and had it removed.
+
+## Round 9: skateboard, and bikes from the racks
+
+- **Asked for**: a skateboard instead of the bike; random tricks on a double jump; Shift to push or pedal for speed; bikes only from a bike rack, and B to get off.
+- **Riding** (`roll()` in `src/player.js`): without Shift an easy pace, about 5 m/s on the board and 8 on the bike. With Shift every push adds speed, to about 13 and 17. Hills count. Pulling back is a powerslide. C held and let go is a bigger ollie, which leaves time for the longer tricks.
+- **Tricks** (`TRICKS` in `src/ride.js`): 28, each a line of turns. One is picked that fits the time left in the air and is not one of the last five. The board is the same from both ends, so half turns land clean. Spin directions follow skateboarding usage for a rider with the left foot in front. "The 'Tute Screw" is named after the real RPI tradition (archives.rpi.edu) and turns either way.
+- **Feet and hands are solved onto the deck, pedals and grips**, so they never float. The grabbing hand reaches the deck by bending at the hips, not by squatting lower.
+- **Racks** (`src/racks.js`): 14 places from OpenStreetMap plus the JEC court rack from a visitor's photo. Row direction is taken from the nearest wall. The style of rack, the number of bikes and their colours are made up, and the roof over the covered rack at Folsom is left out. A bike stays where it is left and is back in its rack once you are 190 m away.

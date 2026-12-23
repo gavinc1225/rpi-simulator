@@ -109,7 +109,7 @@ export const mat = (o) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...
 export const SRGB = 'vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }';
 export const solidMaterial = (extra = {}) => mat({
   vertexColors: true, ...extra,
-  vertexShader: `${SRGB} varying vec3 vC, vN, vW; void main() { mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\nm = m * instanceMatrix;\n#endif\n vC = lin(color); vec4 w = m * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+  vertexShader: `${SRGB} varying vec3 vC, vN, vW; void main() { mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\nm = m * instanceMatrix;\n#endif\n vC = lin(color);\n#ifdef USE_INSTANCING_COLOR\nvC *= instanceColor;\n#endif\n vec4 w = m * vec4(position, 1.); vW = w.xyz; vN = normalize(mat3(m) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `${LIGHT}${FOG} varying vec3 vC, vN, vW; void main() { vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); vec3 c = light(vC, n, shadowAt(vW, n)); ${OUT('fog(c, vW)')} }`,
 });
 export function paint(geo, hex) { // one flat colour as a byte attribute, so parts can be merged

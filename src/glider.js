@@ -18,7 +18,7 @@ export function wingFrame(W, dt, on, chestP, chestQ, mid, yaw, tilt, sp) {
 }
 // puts one hand on its grip: upper arm, forearm and hand are solved from the shoulder to the bar. side: -1 left, 1 right
 const s0 = new V3(), g0 = new V3(), dir = new V3(), pole = new V3(), hd = new V3(), hz = new V3(), el = new V3(), wr = new V3(), r0 = new V3(), y = new V3(), z = new V3(), x = new V3(), M = new THREE.Matrix4(), qt = new Q4(), qc = new Q4();
-function along(rest, to, zref) { y.copy(to).negate(); z.copy(zref).addScaledVector(y, -zref.dot(y)).normalize(); x.crossVectors(y, z); qt.setFromRotationMatrix(M.makeBasis(x, y, z)); r0.copy(rest).applyQuaternion(qt); return qt.premultiply(qc.setFromUnitVectors(r0, to)); }
+export function along(rest, to, zref) { y.copy(to).negate(); z.copy(zref).addScaledVector(y, -zref.dot(y)).normalize(); x.crossVectors(y, z); qt.setFromRotationMatrix(M.makeBasis(x, y, z)); r0.copy(rest).applyQuaternion(qt); return qt.premultiply(qc.setFromUnitVectors(r0, to)); }
 const R1 = [new V3(), new V3()], R2 = [new V3(), new V3()], RH = new V3(0, -1, 0);
 export function holdGrip(W, side, w, arm, BIND, wp, wq, chestQ) {
   if (w < .002) return; const k = side > 0 ? 1 : 0, B1 = R1[k].set(...BIND[arm + 1]).sub(r0.set(...BIND[arm])), B2 = R2[k].set(...BIND[arm + 2]).sub(r0.set(...BIND[arm + 1])), L1 = B1.length(), L2 = B2.length(), n1 = B1.clone().normalize(), n2 = B2.clone().normalize();
