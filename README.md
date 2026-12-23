@@ -17,7 +17,7 @@ walks, right thumb looks, buttons for the rest.
 - `TOUR.md` where the walking-tour video is, minute by minute; `tools/tour.json` + `tools/tour_check.js` put the game's camera at the same spots.
 - `?q=low|medium|high` forces a quality level, `?debug` exposes `window.game`.
 
-Live at https://rpi-simulator.vercel.app. To publish the current folder: `vercel deploy --prod` here (static, nothing to build; `.vercelignore` lists what stays private).
+Live at https://rpi-simulator.vercel.app. Vercel publishes every push to `main` (static, nothing to build; `.vercelignore` lists what stays off the site), and gives other branches their own preview address.
 
 ## Credits and licences
 
