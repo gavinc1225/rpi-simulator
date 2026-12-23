@@ -1,0 +1,11 @@
+# source footage and reference images: large, and partly other people's
+*.mp4
+/*.png
+drone-footage/
+
+.snaps/
+__pycache__/
+raw/
+
+.vercel
+.env*

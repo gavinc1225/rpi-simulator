@@ -1,0 +1,106 @@
+# RPI Simulator (first called Golden Hill): an unofficial, walkable RPI
+
+## The brief, in the user's words
+- Campus: Rensselaer Polytechnic Institute.
+- Look and feel: "I want the look and feel of the game to resemble the actual vibe of the campus in the fall. The trees should be turning
+  colors and the grass should be green and all the flowers and plants should be bloomed. [...] Since it's on a hill and the sunsets are
+  always so illuminating I want the weather to cycle between the morning sun and then golden hour when the whole campus is illuminated by
+  a orangey purple glow. [...] somewhat similar to the legend of zelda breath of the wild [...] Do not make the graphics overly intense as
+  I still want it to run smoothly on a browser or phone. [...] smooth and relaxing with graphics that aren't too sharp or contrasting."
+- "RPI feels like a historic brick college perched on a hill, with some bold modern buildings dropped in."
+- What people do: "freely explore the map", "transportations such as a bike", "swing around like in a spiderman game", "go into buildings
+  [...] where we have accurate footage or understanding", "animals and other students": "birds, squirrels, deer".
+- Traditions: ignored for now. Phones: yes. Host: Vercel.
+
+## Reading of it
+- Soft two-tone light with a wide terminator, hue-keeping violet shade, strong warm haze. No outlines, no post-processing, no hard contrast.
+- Clock: real time at RPI (America/New_York) with the real sun and moon over Troy, night included: indigo, never black. See "Time and light".
+- Palette: brick #9a5140, limestone #e6dcc6, copper green #7fae98, slate #59616b, concrete #c2b39a, granite #a39a8b, lawn #79a848,
+  foliage #d9702b #c24a30 #e5a93c #ecc654 #8fa04a, cherry #c8283c + white for accents.
+- Interiors only where a photo was actually seen (first: Voorhees Computing Center nave).
+
+## Data
+- Origin (0,0,0): centre of '86 Field, 42.7303, -73.67986, 67.8 m above sea level. +x east, +z south, metres.
+- Walkable core: x -1240..1448, z -800..1248 (the Hudson to Bryckwyck; Hoosick side to the far end of Prospect Park), 2 m grid; campus itself on a 1 m grid. Far terrain: 7.2 x 5.8 km.
+- Heights, setbacks and trees measured from USGS LiDAR (2018 and 2022 surveys); ground from USGS 3DEP; footprints and paths from OSM.
+
+## Accuracy pass (second round)
+- Ground heights are drawn 1.2x (`VZ` in src/ground.js): a third-person camera flattens hills, and the user found the first version too flat. Buildings
+  keep their measured heights. Set VZ to 1 for true scale, then nothing else needs to change.
+- Exteriors in `src/campus.js` (Union, JEC, DCC, CII, J-Rowl, CBIS, footbridge) and `src/campus-west.js` (the rest) are modelled in each building's own
+  measured frame with `src/kit.js`, from the tour video. `src/approach.js` follows the mapped walls, LiDAR levels and archive photographs.
+- Check a change with `tools/tour.json`: same place, same direction, game beside video. Fix the biggest differences, repeat.
+- Not in the video, so inferred: West Hall's far side, Blitman, apartments, downtown and Prospect Park detail. The banner on the footbridge
+  is as filmed; the abutment medallions are left plain (no official seal).
+
+## Movement, physics, camera (third round)
+- Brief: "refined physics and mechanics for the actual character and his interactions with the objects", "more animations during the swinging and during
+  movement", "running around and sprinting should slightly change the FOV and zoom", mechanics in the spirit of the Stanford simulator. Watched, not copied.
+- **The camera never turns by itself.** Targets light up and a ring marks the one you would take; the view is only ever moved by the player.
+- `src/collide.js`: every drawn building triangle, railing, wall, fence and glass pane is solid (184,000 in a 4 m grid); lamps, trunks and masts are cylinders.
+  The body's path may not cross a triangle, at any speed. If something still walls a player in, they go back to the last open spot after 0.3 s.
+- `src/player.js`: foot, swing, wall (run or climb), hang, mantle (ledge or vault), glide, bike. A swing hangs from a pivot above and ahead of you, not from
+  the lit hold itself, so a low or distant hold still gives a round arc clear of the ground. Letting go gives a boost and a flip.
+- `src/rig.js` the body and its options, `src/anim.js` poses, gaits and flips, `src/fx.js` line, wind streaks, dust, landing shadow, glider.
+- Zoom, field of view, tilt and wind all scale with "Speed effects" in Settings (Off, Soft, Full).
+- `src/ui.js`: menu, rebinding (two keys or mouse buttons per action), character panel. Saved in this browser only.
+
+## Athletic fields (third round)
+- `src/fields.js`: ECAV Stadium and arena, Ned Harkness Field and Track, Renwyck Field, Upper Renwyck Field, Houston Field House. Names follow the user's map.
+- Plans from OpenStreetMap, heights from LiDAR, looks from published photographs and the drone footage in `drone-footage/` (summer 2020: Field House 1:22, ECAV 1:36, midfield 1:43). The area has its own sharp ground layer (`AREA`, 8 pixels a metre).
+- Inferred: line layouts on Harkness and Renwyck, stair positions inside the ECAV stands, arena sides never photographed, benches, fence gaps, scoreboard text.
+
+## Landmarks (user's list, all found in the map)
+See src/styles.js for every building and what its look is based on: "photo" or "video" (seen), or "assumed" (not seen yet).
+
+## Budgets
+60 to 100 draw calls, 0.8 to 1.6 M triangles on Medium (9 to 18 ms a frame on the test PC, slowest at the Approach); Low / Medium / High / Auto.
+
+## Round 4: time, light, aiming mark, gait, glider
+
+Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... all hours of the day on scale including night time", time and date top left
+("simple font ... modern and elegant"), "a smaller diamond crosshair but keep the animation effects" because the box was "too close to the original one".
+
+- **Time and light.** `src/time.js`: clock, sun and moon position, and how busy campus is by hour.
+  `src/look.js` turns sun height into a palette (`applyLight`), so every date works. Light never arrives flatter than 11 degrees (sun) or 14 (moon), or December
+  would lie in shade all day. Hours for lit windows, students and floodlights are guesses, not RPI schedules.
+- **No time picker.** The light and the clock always follow the current time at RPI (user's decision, 2026-12-22: "do not let the user choose the time"). `clock.set()` is for tests only.
+- **Aiming mark** (`src/hud.js`, `css/hud.css`): always in the exact centre of the view; `aim()` in player.js scores holds round that same point. Keep the two together.
+- **Gait** (`gait()` in anim.js): modelled on the user's `running-animation.mp4` (a trailer for Epic's Game Animation Sample; watched only, no assets used). A first,
+  almost bounce-free version was rejected as worse: too upright, floating. What matters: full stride about .57 s, body tipped 20 degrees forward, foot lands just
+  ahead of the hip on a bent knee, hips sink softly over it (about 3 cm of head travel), long push behind, heel folds up, shoulders wind against the hips and
+  the arms follow late: elbow high and wide behind, hand folding to the middle in front. Feet are placed and the legs solved from them; the knee never locks (SOFT).
+- **Glider** (`src/glider.js`): comes out of the backpack, unfolds overhead in half a second and carries almost at once; folds back in. Arms are solved from
+  shoulder to grip. Sinks 1.2 to 1.6 m/s. The longer a direction is held the harder it pulls (`S.flow`): about 15 m/s after 5 s, 23 after 10, 40 after 20, 44 at most.
+- **Maps** (`src/map.js`, `css/map.css`): both are aerial pictures of the game's own 3D models, rendered from above in 1 MB tiles while you play (cap 120 on desktop,
+  30 on phones), always in fixed daylight, then tinted by the hour. A new light uniform in look.js must also be set in its `light` table. Beyond the walkable
+  edge the ground is blurry and treeless. A click drops a pin; travel only happens on "Go here", because dragging makes slips easy.
+
+## Round 5: reported spots, houses, cars, Mueller Center
+
+- **Spot reports.** `src/spot.js` copies the position (key P). Reports so far: Spot 2 (walkway from the CII to the JEC bridge, Sage Dining Hall: `src/plaza.js`), Spot 4 (brick court east of the JEC, stair, oval planter, bronze: `src/court.js`), Spot 5 (Mueller Center), Spot 6 (Big Apple Pizzeria and The Kebab Zone, 14th St and College Ave: `src/shops.js`; fronts after one public photo of each, sizes from the aerial photo and LiDAR; the pizzeria's door, 14th St side and back are guesses), Spot 7 (Highland Avenue).
+- **Missing houses.** OpenStreetMap had nothing on 891 of 2,488 built lots. `tools/add_outlines.py` added 1,007 buildings; 22 outlines on vacant lots were left out. Mistake to avoid: outer rings must have positive signed area; stored the other way round, walls and eaves turn inside out and look like giant slabs. Check new data on a copy before it goes live.
+- **Too tall.** Trees over roofs fooled the LiDAR; `build_houses.py` caps home heights by recorded floor area. 340 trees stood inside walls and were dropped in `build_cars.py`.
+- **Pi Kappa Alpha Fraternity**: 1730 Highland (tan) and 1728 (dark brown), confirmed by the user. `src/highland.js` builds 1738, 1730, 1728, 1726 and 1724 by hand from the user's July 2025 street screenshot; backs, west sides and the far charcoal house's details are guesses.
+- **Mueller Center.** Outside from two visitor photos, the 2024 aerial and LiDAR; the round relief on the name wall is plain on purpose (no official seal). Inside: levels and equipment types from RPI's page and reviews, weight room look from one visitor photo; walls, desk, stair position and machine rows are guesses.
+- **Cars.** `tools/build_cars.py`, `src/cars.js`: made block by block near the player, drawn only in range and in view, like students.
+- **Speed.** Judge by draw calls and triangles, or on battery; timings on the plugged-in laptop drift by a factor of three. New houses cost 1-3% triangles, up to 7 calls. Auto quality reaches `lite` when the processor is slowed 20 times.
+- **Google Street View** refuses the automated browser since 2026-12-22 (403 on the picture tiles). Ask the user for a screenshot instead of a link.
+
+## Round 6: the stamp passport
+
+- **For**: current students first, prospective ones too. The user wrote the eight stamps and their tasks; traditions are now in.
+- **Never interrupts**: a prompt appears near a stamp, nothing opens by itself. The memorial is quiet: no pop-up, no postmark, just the page.
+- **Facts**: every claim was read on the page it links to. The 163 steps come from the restoration architects only; the West Hall cables from Wikipedia, worded as folklore. Archives: 28 names on the World War plaque of 29 who died.
+- **Not known**: which of the four tablets on the Approach's lamp wall is the World War one (the photo is too small to read), so the game does not say. The Field House's seating plan and entrance are guessed from one 2014 photo; the visiting team is nobody in particular.
+- **Invented for play**: the cables behind West Hall (tagged NOT LOAD-BEARING), the outdoor ballot table (the real polls are inside the Union, Commons and the DCC), the ballot's candidates.
+- **Rewards**: the GM Week mug for voting, a top hat for all eight. Cosmetic only; nothing on the map is ever locked.
+- `GONE` in `src/plants.js` lists mapped trees that are not there (Spot 8: one grew through the footbridge over 15th Street).
+
+## Round 7: the red blueprint
+
+- **Asked for**: a loading screen with RPI's history as a polytechnic, a simple blueprint look with an engineering or computing twist, in RPI red, carried through the whole interface; "super minimalistic and simple", not tacky.
+- **The idea**: the sheet is the real campus, from the game's own data. A pen plotter draws it from the river uphill, and how far it has come is the loading progress, so there is no separate bar. On Start the paper lifts away and the lines hang over the real campus for a moment.
+- **History**: eight dates, one at a time, each marked on the plan. The Brooklyn Bridge and the first Ferris wheel appear at the plan's own scale.
+- **Look**: one red (`--red`), one warm white (`--ink`), drafting letters for the interface, Alegreya Sans for the passport's stories. Square corners, no gradients, no decoration that does not carry information. The passport is the reverse print: red contour lines on white.
+- **No flight behind the title any more**: nothing is rendered until Start, which spares the battery.

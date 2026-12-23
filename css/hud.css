@@ -1,0 +1,15 @@
+/* aiming mark: four corners of a small diamond that stand apart, and draw together when a hold is picked. always in the exact middle of the view */
+#frame { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; transition: opacity .25s; } #frame.on { opacity: .7; } #frame.lock { opacity: 1; }
+#frame svg { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px rgb(62 30 42 / .55)) drop-shadow(0 1px 4px rgb(62 30 42 / .4)); }
+#frame path { transition: transform .28s cubic-bezier(.3, 1.3, .5, 1); } #frame .n { transform: translateY(-4px); } #frame .e { transform: translateX(4px); } #frame .s { transform: translateY(4px); } #frame .w { transform: translateX(-4px); } #frame.lock path { transform: none; }
+#frame path { stroke: var(--ink); stroke-width: 1.7; } #frame circle { fill: var(--ink); }
+/* clock */
+#clock { position: absolute; left: calc(14px + var(--l)); top: calc(10px + var(--t)); padding: 4px 6px 6px; border-radius: 2px; text-align: left; pointer-events: auto; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px rgb(50 20 30 / .6), 0 1px 12px rgb(50 20 30 / .6); }
+#clock time { display: block; } #clock b { font-weight: 400; font-size: 46px; line-height: 1; letter-spacing: -.01em; } #clock i { font-style: normal; font-size: 17px; margin-left: 6px; letter-spacing: .04em; } #clock i:empty { display: none; }
+#clock span { display: block; margin-top: 3px; font-size: 16.5px; line-height: 1.2; }
+/* the clock has the corner: the frame rate goes under it, and place names keep clear of it and of the map */
+#fps { top: calc(104px + var(--t)); } #place { top: calc(7vh + var(--t)); padding: 0 200px; font-size: clamp(26px, 3.6vw, 44px); text-wrap: balance; }
+@media (max-width: 700px) { #clock { left: calc(10px + var(--l)); } #clock b { font-size: 40px; } #clock i { font-size: 15px; } #clock span { font-size: 15.5px; } #fps { left: calc(16px + var(--l)); top: calc(94px + var(--t)); } #place { top: calc(124px + var(--t)); left: calc(16px + var(--l)); padding: 0; } }
+@media (max-height: 480px) { #clock { top: calc(6px + var(--t)); } #clock b { font-size: 38px; } #clock i { font-size: 15px; } #clock span { font-size: 15px; } #fps { top: calc(88px + var(--t)); } #place { top: calc(14px + var(--t)); font-size: 26px; } }
+/* position readout, for reporting what looks wrong (src/spot.js) */
+#spot { position: absolute; left: calc(20px + var(--l)); top: calc(128px + var(--t)); margin: 0; font: 500 14px/1.45 "Alegreya Sans", sans-serif; font-variant-numeric: lining-nums tabular-nums; white-space: pre-wrap; max-width: 260px; padding: 8px 12px; border-radius: 2px; background: rgb(168 17 30 / .85); color: var(--ink); }

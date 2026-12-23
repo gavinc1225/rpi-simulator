@@ -1,0 +1,13 @@
+tools
+DESIGN.md
+.snaps
+*.mp4
+
+# reference images, not part of the game
+*.png
+
+# notes and large source material
+TOUR.md
+README.md
+drone-footage
+__pycache__

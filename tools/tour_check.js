@@ -1,0 +1,2 @@
+// Renders the game from each camera position in tour.json (run through any CDP harness that passes {ev, shot}).
+module.exports = async ({ ev, shot, log }, keys) => { await ev('game.hold(true);game.play();document.getElementById("hud").hidden=true'); for (const [t, x, z, lx, lz] of keys) { await ev(`(()=>{game.setClock(.27);const a=game.player.floorAt(${x},${z}),d=Math.hypot(${lx - x},${lz - z}); game.dbg.freeCam={pos:[${x},a+1.75,${z}],at:[${x}+(${lx - x})/d*20,a+3.1,${z}+(${lz - z})/d*20],fov:58}; game.step(3)})()`); await shot('t' + String(t).padStart(4, '0')); } };

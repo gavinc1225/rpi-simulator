@@ -1,0 +1,22 @@
+// geom.js: 2D helpers (from the MIT campus toolkit) plus ring insets and a spatial grid.
+export const toPts = (f, s = .1) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i] * s, f[i + 1] * s]); return p; };
+export function hash(s) { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; }
+export function rng(a) { a >>>= 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function inside(rings, x, z) { let c = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+export const area = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+export const centroid = r => { let x = 0, z = 0; for (const p of r) { x += p[0]; z += p[1]; } return [x / r.length, z / r.length]; };
+const out = [0, 0, 0];
+export function closest(px, pz, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz, t = L ? Math.min(1, Math.max(0, ((px - a[0]) * dx + (pz - a[1]) * dz) / L)) : 0; out[0] = a[0] + dx * t; out[1] = a[1] + dz * t; out[2] = (px - out[0]) ** 2 + (pz - out[1]) ** 2; return out; }
+export function edgeDist(rings, x, z) { let best = 1e9; for (const r of rings) for (let i = 0; i < r.length; i++) best = Math.min(best, closest(x, z, r[i], r[(i + 1) % r.length])[2]); return Math.sqrt(best); }
+// outward wall normal for outer rings (positive area) and holes (negative)
+export const outward = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [dz / L, 0, -dx / L]; };
+export function inset(r, d) { return r.map((p, i) => { const n1 = outward(r[(i - 1 + r.length) % r.length], p), n2 = outward(p, r[(i + 1) % r.length]); let mx = n1[0] + n2[0], mz = n1[2] + n2[2]; const l = Math.hypot(mx, mz) || 1; mx /= l; mz /= l; const k = d / Math.max(.35, mx * n1[0] + mz * n1[2]); return [p[0] - mx * k, p[1] - mz * k]; }); }
+const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const hits = (a, b, c, d) => cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
+function validInset(r, q) { const n = r.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; if ((r[j][0] - r[i][0]) * (q[j][0] - q[i][0]) + (r[j][1] - r[i][1]) * (q[j][1] - q[i][1]) <= 0) return false; for (let k = i + 2; k < n; k++) if ((k + 1) % n !== i && hits(q[i], q[j], q[k], q[(k + 1) % n])) return false; } return true; }
+export function maxInset(r, cap = 16) { let lo = 0, hi = cap; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (validInset(r, inset(r, m))) lo = m; else hi = m; } return lo * .98; }
+export function obb(r) { let best = null; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .5) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; let s0 = 1e9, s1 = -1e9, t0 = 1e9, t1 = -1e9; for (const p of r) { const s = p[0] * ux + p[1] * uz, t = -p[0] * uz + p[1] * ux; s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); } const A = (s1 - s0) * (t1 - t0); if (!best || A < best.A) best = { A, ux, uz, s: (s0 + s1) / 2, t: (t0 + t1) / 2, L: s1 - s0, W: t1 - t0 }; }
+  let { ux, uz, s, t, L, W, A } = best; const x = s * ux - t * uz, z = s * uz + t * ux; if (L < W) [ux, uz, L, W] = [-uz, ux, W, L]; return { x, z, ux, uz, L, W, A }; }
+export class Grid { constructor(c = 16) { this.c = c; this.m = new Map(); } add(o, x0, z0, x1, z1) { const c = this.c; for (let i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) for (let j = Math.floor(z0 / c); j <= Math.floor(z1 / c); j++) { const k = i * 65536 + j; let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(o); } } at(x, z) { return this.m.get(Math.floor(x / this.c) * 65536 + Math.floor(z / this.c)) || NONE; } }
+const NONE = [];
+export const bounds = r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of r) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } return [a, b, c, d]; };

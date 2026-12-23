@@ -1,0 +1,79 @@
+// plaza.js: the paved square between the Low Center, Russell Sage Dining Hall and the Playhouse, and the covered walk that starts there, runs under the
+// Low Center and along the Darrin Center, and crosses to the Jonsson gallery. From a visitor's view of the plaza the user sent, the 2024 aerial photo
+// and LiDAR heights; what lies inside the covered part (glass, columns) is a reading of the plan, not of a photo.
+import * as THREE from 'three';
+import { VZ } from './ground.js';
+import { site, style, PAT } from './kit.js';
+const Y = v => v * VZ, flat = (wall, pat = PAT.brick, o = {}) => style({ wall, pat, win: 5, ...o }), CONL = '#d6cab4', CON = '#c3b69f', LIME = '#cfc5b6', CREAM = '#e4dccb', BR = '#8d5a4b', PAVE = '#b9b1a6', IRON = '#8d99a0', DARK = '#2e2f33', GLASS = '#41525c', SOFFIT = 14.7;
+const DCC = [24.5, 48.2, .9868, .1618], W0 = 20.7, W1 = 26.7;
+
+// Height of the walk, along the Darrin Center's own axis: gallery level at -8, plaza at 96. It never dips under the hill it cuts through.
+let line = null; export function walk(H) {
+  if (line) return line; const P = [[-8, 6.11], [12, 7.7], [46, 10], [53, 10.12], [96, 10.95]], [x, z, ux, uz] = DCC, n = 52, y = [];
+  for (let i = 0; i <= n; i++) { const s = -8 + i * 2, k = Math.max(1, P.findIndex(p => p[0] >= s)), [a, b] = [P[k - 1], P[k]]; let v = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); if (s >= 12) for (const t of s < 53 ? [13.6, 17, W0, 23.7, W1] : [W0, 23.7, W1]) v = Math.max(v, H.at(x + ux * s - uz * t, z + uz * s + ux * t) + .05); y.push(v); }
+  for (let i = 1; i <= n; i++) y[i] = Math.max(y[i], y[i - 1] - .2); for (let i = n - 1; i >= 0; i--) if (-8 + i * 2 >= 12) y[i] = Math.max(y[i], y[i + 1] - .24);
+  return line = s => { const q = Math.min(n - .001, Math.max(0, (s + 8) / 2)), i = q | 0; return y[i] + (y[i + 1] - y[i]) * (q - i); }; }
+
+export function WALKWAY(kit) {
+  const k = kit(50, 73), S = site(k, ...DCC), f = walk(k.H), floor = (s0, s1, t0, t1, col = PAVE) => { for (let a = s0; a < s1 - .01; a = Math.min(s1, a + 2)) { const b = Math.min(s1, a + 2); S.face(col, [a, f(a), t0], [b, f(b), t0], [b, f(b), t1], [a, f(a), t1], [0, 1, 0]); if (b < s1) S.face('#a49c91', [b - .05, f(b) + .006, t0], [b + .03, f(b) + .008, t0], [b + .03, f(b) + .008, t1], [b - .05, f(b) + .006, t1], [0, 1, 0]); } };
+  const run = (col, s0, s1, t0, t1, lo, hi) => { for (let a = s0; a < s1 - .01; a += 4) { const b = Math.min(s1, a + 4); S.prism(col, [[a, f(a) + lo], [b, f(b) + lo], [b, f(b) + hi], [a, f(a) + hi]], 't', t0, t1, PAT.board); } };
+  // the open bridge to the Jonsson gallery: concrete parapets, brick piers
+  floor(-8, 12, W0, 25.5); run(CONL, -8, 12.2, W0 - .3, W0, -.9, 1.05); run(CONL, -8, 1.6, 25.5, 25.8, -.9, 1.05); run(CONL, 3.8, 12.2, 25.5, 25.8, -.9, 1.05); run(CONL, 1.6, 3.8, 25.5, 25.8, -.9, -.02); S.face(CON, [-8, f(-8) - .7, W0], [12, f(12) - .7, W0], [12, f(12) - .7, 25.5], [-8, f(-8) - .7, 25.5], [0, -1, 0]);
+  S.deck(-8, 12, W0 - .3, 25.8, f(-8) - .8, f(12), s => f(s)); for (const s of [-1.5, 6]) { S.blk(BR, s, s + 1.4, W0 + .3, 25.2, Y(1), f(s) - .7, PAT.brick); S.solid(s, s + 1.4, W0 + .3, 25.2, Y(1), f(s) - .8); }
+  // under the Darrin Center's edge, with the open terrace alongside
+  floor(12, 96, W0, W1); floor(12, 53, 13.4, W0, '#c4b7a2'); S.deck(12, 96, W0, W1, Y(1), f(96), s => f(s)); S.deck(12, 53, 13.4, W0, Y(1), f(53), s => f(s)); run(CONL, 12, 12.3, 13.2, W0, -1.5, 1.05);
+  S.blk('#d5cdbf', 13.2, 53.6, W0 - .5, W1 + .3, 13, 13.45); S.solid(13.2, 53.6, W0 - .5, W1 + .3, 13, 13.45); for (let s = 14; s < 53; s += 6.4) { S.blk(CONL, s, s + .55, W0 - .1, W0 + .45, f(s) - .6, 13, PAT.board); S.solid(s, s + .55, W0 - .1, W0 + .45, f(s) - .6, 13); }
+  for (let s = 16; s < 50; s += 5.6) { const y = f(s + 2.3); S.blk(GLASS, s, s + 4.6, W1 - .12, W1 + .1, y + .75, Math.min(12.7, y + 2.7)); for (const q of [0, 1.5, 3, 4.5]) S.blk(DARK, s + q, s + q + .1, W1 - .17, W1 + .1, y + .7, Math.min(12.75, y + 2.75)); }
+  // the grey stone block that joins the two buildings over the terrace's end
+  const st = flat('#b4b0ae', PAT.panel, { trim: '#c9c5c0' }); S.box(st, 53.7, 60.8, 1, W0 - .1, Y(6), 20.4, { roof: '#77736f', par: .3, solid: 1 }); S.blk('#4b6877', 60.7, 61.1, 15.6, 19.6, 12.6, 16.2).blk('#31404a', 60.7, 61.2, 15.5, 19.7, 12.3, 12.6).blk(DARK, 60.7, 60.95, 16.6, 18, 9.8, 12.2).blk('#3f4f59', 60.7, 60.95, 6, 8.4, 14.6, 16);
+}
+
+export const PLAZA = {
+  // ---- Low Center for Industrial Innovation: cream slab with thin ribbon windows, brick towers, and a deep porch on limestone piers over the walk
+  w104737315(k) {
+    const S = site(k, 74.3, 74.1, .9875, .1579), F = walk(k.H), f = s => F(s + 53.3), g = Y(8.4), lo = Y(5.6), c = style({ wall: '#e6dcc6', trim: '#cfc6b2', glass: '#4d5a63', win: 1, ww: 1.8, gap: .1, fh: 3.7, wh: 27, sill: 44 }), br = flat('#86503f'), tw = style({ wall: '#86503f', trim: '#d9ceb8', glass: '#4b5860', win: 0, ww: 1, gap: 2.4, fh: 3.7, wh: 34, sill: 42, frame: 1 }), hi = g + 28.9, md = g + 15.1, un = '#d9d3c6', T0 = 3.9, T1 = 9.4;
+    S.box(c, .4, 38, T1, 50, lo, hi, { base: g, roof: '#8f8981', n: flat(CREAM), s: tw, solid: 1 }).box(c, .4, 38, T0, T1, SOFFIT, hi, { base: g, roof: '#8f8981', n: tw, s: 0, under: un, solid: 1, par: 0 });
+    S.box(tw, 0, 7, .1, 9, SOFFIT, hi + 1.6, { base: g, par: .3, solid: 1, under: un }).box(br, 0, 15.8, .1, T0 - .1, lo, SOFFIT, { solid: 1, roof: '#8f8981', par: .2 }).box(tw, 0, 6, 45, 52, lo, hi + 3.6, { base: g, par: .3, solid: 1 }).box(tw, 31, 38.4, 44, 52, lo, hi + 1.4, { base: g, par: .3, solid: 1 });
+    // the porch: cream brick bay with rounded corners and one big window, dark brick above, black joints
+    const P = SOFFIT + 5.4, E = 42.4; S.box(br, 30, E, T0, 10, P, hi + 1.4, { par: .3, solid: 1, n: tw, base: g }).box(flat(CREAM), 30, E, T0, 10, SOFFIT, P, { solid: 1, roof: 0, under: un, par: 0 });
+    for (const t of [4.75, 9.15]) S.cyl(CREAM, E - .1, t, SOFFIT + 1.5, P, .85, .85, 14, PAT.brick); S.blk('#e9e5da', E, E + .1, 5.55, 8.35, SOFFIT + 1.95, P - .25).blk('#4b6274', E, E + .16, 5.7, 6.9, SOFFIT + 2.1, P - .4).blk('#4b6274', E, E + .16, 7, 8.2, SOFFIT + 2.1, P - .4);
+    for (const [s, t, a, b] of [[E, T0 - .02, SOFFIT, hi + 1], [E, 9.9, SOFFIT, hi + 1], [38, 10.05, g - .5, hi]]) S.blk(DARK, s - .08, s + .1, t, t + .28, a, b);
+    S.sign('GEORGE M. LOW', [E + .2, 7.95], [E + .2, 5.95], SOFFIT + .98, SOFFIT + 1.4, CREAM, '#3a3634').sign('CENTER FOR INDUSTRIAL INNOVATION', [E + .2, 9.3], [E + .2, 4.6], SOFFIT + .5, SOFFIT + .92, CREAM, '#3a3634');
+    for (const s of [E - 1.35, 35]) for (const t of [T0 + .02, 8.7]) { S.blk(LIME, s, s + 1.25, t, t + 1.25, f(s) - .8, SOFFIT).blk('#4a4a4d', s - .05, s + 1.3, t - .05, t + 1.3, f(s) - .8, f(s) + .35); for (const y of [1.5, 2.8]) S.blk('#a89f92', s - .012, s + 1.262, t - .012, t + 1.262, f(s) + y, f(s) + y + .04); S.solid(s, s + 1.25, t, t + 1.25, f(s) - .8, SOFFIT); }
+    // the covered walk's glass: shop-window panes on the building side, a glazed wall toward the court
+    for (let s = 2; s < 33; s += 4.4) { const y = f(s + 2), d = Math.round((s - 2) / 4.4) % 3 === 1; S.blk(d ? '#55656d' : GLASS, s, s + 3.7, T1 - .14, T1 + .05, y + (d ? .02 : .35), y + 3); for (const q of [0, 1.2, 2.4, 3.6]) S.blk(DARK, s + q, s + q + .09, T1 - .2, T1 + .05, y, y + 3.05); S.blk(DARK, s, s + 3.7, T1 - .2, T1 + .05, y + 2.98, y + 3.1); }
+    const gl = style({ wall: '#5a5a5c', trim: '#6d6f72', glass: '#6e8490', win: 3, ww: 1.7, gap: .08, fh: 2.6 }); S.wall(gl, 15.8, T0 + .1, 30, T0 + .1, f(16) - .6, SOFFIT, f(20)); for (const s of [7, 17, 27, 38]) S.blk('#fff0cf', s, s + 1.1, 6.3, 7, SOFFIT - .06, SOFFIT + .01);
+    S.blk('#5b716c', 37.9, 38.14, 11.3, 13.5, g + .9, g + 3.3); S.box(flat('#8f9698', PAT.rib), 9, 34, 8, 20, hi, hi + 5, { par: .2, solid: 1 }).box(br, 10, 33, 44, 52, hi, hi + 5.4, { par: .2, solid: 1 });
+    S.box(c, 7.1, 34, 52, 92.5, lo, md, { base: g, n: 0, s: tw, solid: 1 }).box(tw, 34, 37.8, 53, 94.4, lo, g + 11, { base: g, solid: 1 }).box(flat('#94705c'), 0, 7.2, 52, 87.4, lo, Y(3.2) + 9.2, { solid: 1 });
+    // flower tubs either side of the walk, boulders and tables by the wall
+    const hy = (s, t) => k.H.at(...S.p(s, t)); for (const t of [3.4, 10.3]) { const s = E + 2, y = hy(s, t); S.cyl('#b7c3cb', s, t, y - .1, y + .85, .62, .85, 14).cyl('#dfe5e6', s, t, y + .8, y + 1.02, .98, .8, 12); puff(S, '#6c8a52', s, t, y + 1.1, .78, .34); for (let i = 0; i < 11; i++) { const a = i * 2.4, q = .18 + (i % 4) * .15; puff(S, i % 3 ? '#c0504c' : '#eee9e0', s + Math.cos(a) * q, t + Math.sin(a) * q, y + 1.43 - q * .28, .14, .12); } S.solid(s - .7, s + .7, t - .7, t + .7, y, y + .9); }
+    for (const [s, t, r] of [[39.6, 12.2, .7], [40.6, 13, .45], [39.4, 13.6, .4]]) S.cyl('#8d857b', s, t, hy(s, t) - .2, hy(s, t) + r * .6, r, r * .6, 6); for (const t of [17, 21]) table(S, 40.4, t, hy(40.4, t));
+    return true; },
+
+  // ---- Russell Sage Dining Hall: slate-roofed hall, a fan-shaped wing on the north, and the plaza front between two brick towers
+  r6249058(k) {
+    const S = site(k, 119.7, 20.2, .9841, .1778), T = Y(10), foot = Y(5), gn = Y(8.9), sash = style({ wall: BR, trim: '#e6decd', glass: '#74848c', win: 0, ww: 1.45, gap: 1.9, key: 1, cols: 2, rows: 4, fh: 4, wh: 54, sill: 25 }), gls = style({ wall: '#a35d4b', trim: '#e0dccf', glass: '#6f8791', win: 3, ww: 1.9, gap: .1, fh: 3.8 }), brick = flat(BR), stone = '#cfc7b6', SL = '#676c70';
+    const N = [[5, 24.9], [5.2, 11.5], [1.1, 3.4], [9.6, .9], [18.4, 0], [29.2, 2.1], [33.6, 4.3], [29.9, 11.4], [32.1, 12.7], [31.7, 25]].map(q => S.p(...q)), n = k.area(N) > 0 ? N : N.reverse(), top = gn + 4.6; n.forEach((a, i) => k.B.wall(a, n[(i + 1) % n.length], foot, top, gn, gls)); k.cap(k.B, [n], top + .02, k.hex('#d9cfbb')); k.solid([n], foot, top); for (const s of [7, 25.5]) S.box(flat('#8f8c86', PAT.rib), s, s + 4.4, 12, 18, top, top + 1.6, { par: .1, solid: 1 });
+    S.box(sash, .3, 39.2, 24.9, 40.3, foot, T + 11.6, { base: T, roof: 0, solid: 0 }).hip(SL, .3, 39.2, 24.9, 40.3, T + 11.6, 3.6, .7); S.solid(.3, 39.2, 24.9, 40.3, foot, T + 11.6, { rise: 3.6, slope: .45 });
+    S.box(sash, 6.2, 34.6, 40.3, 49, foot, T + 8.9, { base: T, solid: 1, s: brick, roof: '#8a857d' });
+    // two towers: battered foot, stone belts, louvre, clock on the west one
+    for (const [a, b, clock] of [[5.8, 12.6, 1], [26.6, 33.2, 0]]) { const t0 = 47.6, t1 = 55.8, m = (a + b) / 2, h = T + 10.9; S.box(brick, a, b, t0, t1, foot, h, { solid: 1, par: 0, roof: '#8a857d' }).blk(BR, a - .25, b + .25, t0, t1 + .25, foot, T + 1.1, PAT.brick); for (const [y, d, w] of [[4.1, .28, .14], [4.75, .22, .1]]) S.blk(stone, a - w, b + w, t0, t1 + w, T + y, T + y + d);
+      S.blk(stone, a - .22, b + .22, t0 - .2, t1 + .22, h - .15, h + .22); S.prism(stone, [[a - .22, h + .2], [b + .22, h + .2], [m, h + .85]], 't', t1 - .3, t1 + .24); for (const s of [a, b]) for (let y = 5.4; y < 10.4; y += .84) S.blk('#7d4e41', s - .09, s + .09, t1 - .9, t1 + .09, T + y, T + y + .42, PAT.brick);
+      S.blk(stone, m - .62, m + .62, t1, t1 + .07, T + 8.1, T + 9.5).blk('#4e4a47', m - .46, m + .46, t1, t1 + .11, T + 8.25, T + 9.35); if (clock) { S.geo('#28423f', disc(.98, m, t1 + .1), T + 6.5).geo('#eef0e6', disc(.84, m, t1 + .14), T + 6.5); S.blk(DARK, m - .04, m + .04, t1 + .2, t1 + .24, T + 6.45, T + 7.1).blk(DARK, m - .02, m + .5, t1 + .2, t1 + .24, T + 6.46, T + 6.54); for (let i = 0; i < 12; i++) { const q = i * Math.PI / 6; S.blk(DARK, m + Math.sin(q) * .7 - .035, m + Math.sin(q) * .7 + .035, t1 + .2, t1 + .23, T + 6.5 + Math.cos(q) * .7 - .06, T + 6.5 + Math.cos(q) * .7 + .06); } S.blk('#2f3b39', m - .3, m + .9, t1 + .2, t1 + .3, T - .1, T + 2.6); } }
+    // between them: ivy and doors below, a white wooden storey with eight windows above, a low slate eave
+    const a = 12.6, b = 26.6, t = 53.4, W = '#ece9e1', y0 = T + 3.7, y1 = T + 7.3; S.box(brick, a, b, 49, t, foot, y0, { roof: 0, solid: 1 }).box(flat(W, PAT.board, { trim: W }), a, b, 49, t + .45, y0, y1, { roof: 0, solid: 1, under: W });
+    for (let i = 0; i < 8; i++) { const s = a + .45 + i * 1.68; S.blk('#5d7488', s, s + 1.3, t + .4, t + .5, y0 + 1.15, y1 - .3); for (const q of [0, .433, .866, 1.3]) S.blk(W, s + q - .025, s + q + .025, t + .4, t + .55, y0 + 1.1, y1 - .28); for (const y of [1.12, 1.67, 2.22, 2.77, 3.27]) S.blk(W, s, s + 1.3, t + .4, t + .54, y0 + y - .02, y0 + y + .03); }
+    S.prism(SL, [[t + 1.1, y1 - .1], [t + 1.1, y1 + .1], [48.8, T + 9.1], [48.8, T + 8.8]], 's', a, b); S.solid(a, b, 49, t + .5, y1, y1 + .6); for (const s of [16.4, 21.6]) S.blk(BR, s, s + 1.7, 44, 45.1, T + 8.8, T + 11.6, PAT.brick).blk(stone, s - .12, s + 1.82, 43.9, 45.2, T + 11.6, T + 11.85);
+    S.blk('#5f8044', 15.8, 24, t, t + .16, T + .5, y0 - .1).blk('#6d8f4e', 16.4, 20.5, t + .1, t + .24, T + 1.5, y0 - .2).blk('#54743d', 20.8, 23.4, t + .1, t + .22, T + 1.1, y0 - .5); for (let s = 16; s < 24; s += .5) S.blk(W, s, s + .06, t + .24, t + .29, T + .4, T + 1.7); for (const y of [.5, .9, 1.3, 1.65]) S.blk(W, 16, 23.6, t + .24, t + .29, T + y, T + y + .06); for (const s of [13.4, 24.5]) S.blk('#33302f', s, s + 1.5, t, t + .1, T - .1, T + 2.4);
+    for (const s of [13, 17.4, 21.8, 26.2]) S.cyl(IRON, s, 57.6, T - .2, T + 3.35, .05, .05, 6); for (const q of [54.4, 55.5, 56.6, 57.6]) S.blk(IRON, 12.6, 26.6, q - .04, q + .04, T + 3.3, T + 3.38);
+    // the terrace: brick planters with a pale coping, grey pipe rails, tables
+    const bed = (s0, s1, t0, t1) => { const h = T + .42; S.box(flat('#93503f'), s0, s1, t0, t1, Y(8.3), h, { solid: 1, roof: '#6f5b48', par: 0 }); for (const [p, q, u, v] of [[s0 - .06, s1 + .06, t0 - .06, t0 + .2], [s0 - .06, s1 + .06, t1 - .2, t1 + .06], [s0 - .06, s0 + .2, t0, t1], [s1 - .2, s1 + .06, t0, t1]]) S.blk('#e3ded2', p, q, u, v, h - .06, h + .1); const long = s1 - s0 > t1 - t0, L = long ? s1 - s0 : t1 - t0; for (let i = 0; i < L / .8 - .6; i++) { const q = .5 + i * .8, s = long ? s0 + q : (s0 + s1) / 2, u = long ? (t0 + t1) / 2 : t0 + q; puff(S, '#6c8a52', s, u, h + .08, .46, .26); const a = i * 2.4; for (const v of [0, 2.1, 4.2]) puff(S, ['#ece9df', '#d8b85c', '#c4605a', '#ece9df', '#b98bb0'][(i + (s0 | 0) + (v | 0)) % 5], s + Math.cos(a + v) * .24, u + Math.sin(a + v) * .24, h + .3, .13, .11); } };
+    bed(6.4, 13.6, 59.2, 60.3); bed(13.6, 29.6, 62.4, 63.5); bed(13.1, 14.2, 60.3, 62.4); bed(33.4, 39.4, 62.4, 63.5); bed(38.3, 39.4, 55, 62.4); S.rail(IRON, [[6.4, 58.9], [13, 58.9], [13, 62.1], [29.6, 62.1]], T, 1.05, 0, 2.2); S.rail(IRON, [[33.4, 62.1], [38, 62.1], [38, 55]], T, 1.05, 0, 2.2);
+    for (const [s, u] of [[17, 59.6], [22, 59.4], [27.4, 59.6], [35.4, 59.2]]) table(S, s, u, T);
+    // green lamps with wide discs, on concrete blocks along the paved square
+    for (const s of [16.5, 24.5, 34.6, 43, 51.5]) { const u = 65, y = k.H.at(...S.p(s, u)); S.box(flat('#b3aa9c', PAT.board), s - 1, s + 1, u - .5, u + .5, y - .5, y + .55, { solid: 1, par: 0, roof: '#b3aa9c' }).cyl('#3a7a66', s, u, y + .5, y + 1.5, .17, .15, 8).cyl('#3a7a66', s, u, y + 1.5, y + 4.3, .08, .07, 8).cyl('#dfe4dc', s, u, y + 4.3, y + 4.75, .15, .15, 8).cyl('#33685a', s, u, y + 4.95, y + 5.12, .85, .3, 14); const q = S.p(s, u); k.extras.push({ glow: [q[0], y + 4.5, q[1]] }); }
+    return true; },
+};
+const disc = (r, s, t) => new THREE.CylinderGeometry(r, r, .08, 24).rotateX(Math.PI / 2).translate(s, 0, t);
+function table(S, s, t, y) { const c = '#8d7a68'; S.blk(c, s - .95, s + .95, t - .38, t + .38, y + .68, y + .76).blk(c, s - .95, s + .95, t - .9, t - .62, y + .4, y + .46).blk(c, s - .95, s + .95, t + .62, t + .9, y + .4, y + .46); for (const q of [-.65, .65]) S.blk('#6f6052', s + q - .05, s + q + .05, t - .8, t + .8, y + .3, y + .38).blk('#6f6052', s + q - .05, s + q + .05, t - .3, t + .3, y - .1, y + .7); }
+export function puff(S, col, s, t, y, r, h) { S.geo(col, new THREE.SphereGeometry(r, 6, 4).scale(1, h / r, 1).translate(s, 0, t), y); }
