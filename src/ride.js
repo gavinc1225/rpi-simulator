@@ -56,11 +56,11 @@ export function stretch(q, dt, held, left, ground, keep) {
   if (q.r >= q.n - .5 && !q.out) { if (!held || ground) q.out = true; else if (keep) { if (room > q.dur * .5) q.n = q.r + .5; else q.out = true; } else { q.n++; if (need() > room * HURRY) { q.n--; q.out = true; } } }
   return { u: clamp(q.r < .5 ? q.r : q.r < q.n - .5 ? .5 : q.r - q.n + 1, 0, 1), m: clamp(q.r - .5, 0, q.n - 1) }; }
 
-export function createRide(scene) {
+export function createRide(scene, col) {
   const solid = solidMaterial({ side: THREE.DoubleSide }), mk = g => { const m = new THREE.Mesh(g, solid); m.frustumCulled = false; m.userData.cast = true; return m; };
   const board = mk(boardGeo()); board.visible = false; const bike = new THREE.Group(), fr = mk(frame('#c8283c')), fo = mk(fork('#c8283c')), w1 = mk(wheel()), w2 = mk(wheel()), cr = mk(cranks()), kits = new Map([['#c8283c', [fr.geometry, fo.geometry]]]); const steer = new THREE.Group(); steer.position.set(...FHUB); fo.position.set(0, -FHUB[1], -FHUB[2]); steer.add(fo, w2); w1.position.set(...HUB); cr.position.set(...BB); bike.add(fr, w1, cr, steer); bike.visible = false; scene.add(board, bike);
   const e = new THREE.Euler(0, 0, 0, 'YXZ'), qa = new Q4(), qb = new Q4(), a = new V3(), b = new V3(), c = new V3(), d = new V3(), X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
-  const spot = () => ({ p: new V3(), q: new Q4(), pole: new V3(), w: 0 }), R = { F: { p: new V3(), q: new Q4() }, bp: new V3(), bq: new Q4(), bs: 1, q: new Q4(), seat: new V3(), off: new V3(), sw: 0, foot: [spot(), spot()], hand: [spot(), spot()], face: 0, dep: 0, mount: 1, from: null, trick: null, hy: .93, bend: .25, steer: 0, crank: 0, roll: 0, stand: 0, tuck: 0, last: [], arms: 0, lagB: 0 };
+  const spot = () => ({ p: new V3(), q: new Q4(), pole: new V3(), w: 0 }), R = { F: { p: new V3(), q: new Q4() }, bp: new V3(), bq: new Q4(), bs: 1, q: new Q4(), seat: new V3(), off: new V3(), sw: 0, foot: [spot(), spot()], hand: [spot(), spot()], face: 0, dep: 0, mount: 1, from: null, trick: null, hy: .93, bend: .25, steer: 0, crank: 0, roll: 0, stand: 0, tuck: 0, last: [], arms: 0, lagB: 0, loose: null };
   const F = R.F, put = (o, x, y, z) => o.set(x, y, z).applyQuaternion(F.q).add(F.p);
 
   function start(air, S) { // picks a trick that fits the time left in the air
@@ -126,13 +126,29 @@ export function createRide(scene) {
     [B.legL, B.legR].forEach((l, i) => { const f = R.foot[i]; if (f.w <= 0) return; reach(l, fit(f.p), f.pole, -1, f.w, wp, wq); wq[l + 2].slerp(f.q, f.w); keep(l, wq, q); });
     [B.armL, B.armR].forEach((l, i) => { const h = R.hand[i]; if (h.w <= 0) return; fit(h.p); if (h.free) { b.subVectors(T, wp[l]).normalize(); c.copy(h.pole); } else { b.copy(h.dir); c.copy(h.back); } T.addScaledVector(b, -.075); reach(l, T, h.pole, h.free ? 1 : 1, h.w, wp, wq); wq[l + 2].slerp(along(RH, b, c), h.w); keep(l, wq, q); });
   }
+  // ---- the rider is knocked off: the board flies on by itself, turns over, bounces once, rolls out and settles on its wheels
+  const MID = .08, tip = q => { let low = 0; for (const x of [-.11, .11]) for (const y of [-MID, .1]) for (const z of [-.43, .43]) low = Math.min(low, a.set(x, y, z).applyQuaternion(q).y); return -low; };   // how far below its middle the board reaches
+  function knock(v, ux, uz, car, at) { // v: how the rider was going; u: the way out of the car, which stands .29 from the rider
+    const d = Math.min(0, v.x * ux + v.z * uz), turn = (Math.random() < .5 ? -1 : 1) * (1 + Math.random() * .35), c = Math.cos(turn), s = Math.sin(turn), x = (v.x - 2 * d * ux) * .7, z = (v.z - 2 * d * uz) * .7, cx = car[9] || 0, cz = car[10] || 0, face = (at.x - ux * .29) * ux + (at.z - uz * .29) * uz + .45;   // face: the middle of the board never gets nearer the car than this
+    const p = R.bp.clone().add(a.set(0, MID, 0).applyQuaternion(R.bq)), out = face - p.x * ux - p.z * uz; if (out > 0) { p.x += ux * out; p.z += uz * out; }
+    R.loose = { p, v: new V3(x * c - z * s + cx * .5, 2.5, x * s + z * c + cz * .5), spin: new V3(Math.random() * 6 - 3, Math.random() * 8 - 4, (Math.random() < .5 ? -1 : 1) * (7 + Math.random() * 4)), t: 0, ux, uz, face, down: 0 }; R.dep = R.bs = 1; R.trick = null; }
+  function fly(dt) {
+    const L = R.loose, { p, v } = L, x0 = p.x, z0 = p.z; L.t += dt; v.y -= 14 * dt; p.addScaledVector(v, dt);
+    const l = Math.hypot(p.x - x0, p.z - z0); if (l > 1e-4 && col.ray(x0, p.y + .1, z0, (p.x - x0) / l, 0, (p.z - z0) / l, l + .3)) { p.x = x0; p.z = z0; v.x *= -.3; v.z *= -.3; }
+    const near = L.face - p.x * L.ux - p.z * L.uz; if (near > 0) { p.x += L.ux * near; p.z += L.uz * near; const n = v.x * L.ux + v.z * L.uz; if (n < 0) { v.x -= n * L.ux * 1.4; v.z -= n * L.uz * 1.4; } }
+    if (L.down) { // wheels down, turned to roll the way it is going
+      e.setFromQuaternion(R.bq, 'YXZ'); const h = Math.atan2(v.x, v.z), y = Math.hypot(v.x, v.z) > .5 ? h + Math.PI * Math.round((e.y - h) / Math.PI) : e.y; R.bq.slerp(qa.setFromEuler(e.set(0, y, 0)), 1 - Math.exp(-13 * dt)); const k = Math.exp(-2.6 * dt); v.x *= k; v.z *= k; }
+    else { const w = L.spin.length(); R.bq.premultiply(qa.setFromAxisAngle(b.copy(L.spin).divideScalar(w), w * dt)); }
+    const g = col.floor(p.x, p.z, p.y, .4).y + tip(R.bq); if (p.y <= g || L.down && p.y < g + .3) { p.y = g; if (v.y < -2.5 && !L.down) { v.y *= -.35; v.x *= .7; v.z *= .7; L.spin.multiplyScalar(.6); } else { if (v.y < 0) v.y = 0; L.down = 1; } }
+    R.bp.copy(p).sub(a.set(0, MID, 0).applyQuaternion(R.bq)); }
   // called every frame by the player, after the body: draws what is being ridden, and the board on its way back into the pack
   function draw(dt, S, pos) {
-    const bd = S.mode === 'board', bk = S.mode === 'bike'; if (!bd) { R.trick = null; if (R.dep > 0) { R.dep = Math.max(0, R.dep - dt / .26); const m = 1 - R.dep; a.set(.12, 1.2, .24).applyAxisAngle(Y, S.yaw).add(pos); R.bp.lerp(a, clamp(m * .6, 0, 1)); R.bq.multiply(qa.setFromEuler(e.set(5 * dt, 0, 7 * dt))); R.bs = mix(1, .35, m); } }
-    board.visible = !S.view && (bd || R.dep > .02 && !bk) && !S.space; if (board.visible) { board.position.copy(R.bp); board.quaternion.copy(R.bq); board.scale.setScalar(R.bs); }
+    const bd = S.mode === 'board', bk = S.mode === 'bike'; if (R.loose && !(S.mode === 'down' && S.dt < S.up)) R.loose = null;   // getting up: from where it lies, the board goes back into the pack
+    if (R.loose) fly(dt); else if (!bd) { R.trick = null; if (R.dep > 0) { R.dep = Math.max(0, R.dep - dt / .26); const m = 1 - R.dep; a.set(.12, 1.2, .24).applyAxisAngle(Y, S.yaw).add(pos); R.bp.lerp(a, clamp(m * .6, 0, 1)); R.bq.multiply(qa.setFromEuler(e.set(5 * dt, 0, 7 * dt))); R.bs = mix(1, .35, m); } }
+    board.visible = !S.view && (bd || R.loose || R.dep > .02 && !bk) && !S.space; if (board.visible) { board.position.copy(R.bp); board.quaternion.copy(R.bq); board.scale.setScalar(R.bs); }
     bike.visible = bk && !S.space; if (bk) { bike.position.copy(R.bp); bike.quaternion.copy(R.bq); w1.rotation.x = w2.rotation.x = -R.roll; cr.rotation.x = -R.crank; } }
   const colour = h => { if (!kits.has(h)) kits.set(h, [frame(h), fork(h)]); [fr.geometry, fo.geometry] = kits.get(h); };
-  return { R, board, bike, start, begin, limbs, draw, colour,
+  return { R, board, bike, start, begin, knock, limbs, draw, colour,
     pose(dt, S, A, pos, vel, set) { (S.mode === 'board' ? onBoard : onBike)(dt, S, A, pos, vel, set); R.off.subVectors(R.seat, pos); },
-    enter(mode, from) { R.trick = null; R.face = R.stand = R.tuck = R.steer = 0; R.hy = .93; R.mount = from ? 0 : 1; R.from = from || null; if (mode === 'board') R.dep = 0; } };
+    enter(mode, from) { R.trick = R.loose = null; R.face = R.stand = R.tuck = R.steer = 0; R.hy = .93; R.mount = from ? 0 : 1; R.from = from || null; if (mode === 'board') R.dep = 0; } };
 }
