@@ -1,0 +1,21 @@
+{
+  "name": "rpi-simulator",
+  "version": "1.0.0",
+  "description": "An unofficial, walkable RPI campus in the fall",
+  "type": "module",
+  "scripts": {
+    "dev": "echo 'This is a static site. Open index.html in a browser or use a static server.'",
+    "build": "echo 'No build step required for this static site.'"
+  },
+  "keywords": [
+    "rpi",
+    "simulator",
+    "3d",
+    "three.js"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
