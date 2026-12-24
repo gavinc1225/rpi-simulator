@@ -145,3 +145,19 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
 - **Held tricks** (`stretch()` in `src/ride.js`, used by the board and by flips on foot): the middle of a trick repeats while Space is held and there is air left to land it, so it always
   finishes in time. A full charged ollie gives a 720 or a triple kickflip, a higher drop more. Grabs are held longer instead. `title()` names the result.
 - A second jump never cuts a rise short: it used to slow a charged jump down.
+
+## Round 12: cars, falls, clean roads, real running, a new character
+
+- **Asked for:** fewer, better cars that are there on time; a fall when you hit one, off the board too; simple crisp roads instead of accurate ones; running that finally looks right; a character with hair
+  that moves and more unusual outfits (lateforclassgame.com as inspiration, nothing copied). The other students stay as they are, which also sets friends apart from them later.
+- **Cars** (`src/carmodel.js`, `src/cars.js`): sedan, SUV, pickup, hatchback; about 1,400 triangles close by, 440 from a distance with the same outline and colours. Parked cars at about 0.4 of before, traffic
+  14 instead of 26 (8 on phones). Blocks are made in every direction before they are in view: no parked car first shows closer than 296 m. Drivers need .35 s to see you and give way at junctions.
+- **Falls** (`down` in `src/player.js`, `fallen()` in `src/anim.js`): `push()` in `src/collide.js` reports how fast you and a car came together. Over 4.2 m/s you fall, or over 2.5 if the car was moving. Walking never
+  does it. The board flies off and returns to the pack. Only boxes with a speed (index 9 and 10) are cars: bikes and racks just stop you.
+- **Roads** (`src/roads.js`, `src/ground.js`, `src/marks.js`): `tidy()` straightens the mapped lines and gives them standard widths before anything reads them. Edges, kerbs, sidewalks and the yellow line come from a
+  picture of distances (1 m a pixel) that the shader cuts, so they are sharp at any zoom. Parking lines, crossings, stop lines and joints are flat strips in one draw call. Street parking has no marks: they looked lost.
+- **Running** (`src/gait.js`, made by `tools/build_gait.py`): real motion capture from CMU, clips 35_01 walk, 09_01 jog, 104_48 sprint. Do not tune it by hand again; three rounds of that failed. 141_01 looks like a
+  sprint but was recorded at half the stated frame rate.
+- **Character** (`src/rig.js`, `src/hair.js`, `src/shape.js`): same 16 bones and one draw call. 8 tops, 6 bottoms, 3 shoes, 10 hairstyles. Hair is locks on a scalp; tips trail a spring that follows the head's movement and
+  turning. Under a hat, hair is cut at height 1.70, so a new hat must sit there or lower.
+- **Known:** on a desktop the new look costs a little frame time. Shoes sink a few centimetres into stairs. The backpack hides the jersey number. A skirt folds stiffly on the bike. Not yet tried on a real phone.
