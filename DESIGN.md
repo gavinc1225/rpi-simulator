@@ -156,8 +156,11 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
   does it. The board flies off and returns to the pack. Only boxes with a speed (index 9 and 10) are cars: bikes and racks just stop you.
 - **Roads** (`src/roads.js`, `src/ground.js`, `src/marks.js`): `tidy()` straightens the mapped lines and gives them standard widths before anything reads them. Edges, kerbs, sidewalks and the yellow line come from a
   picture of distances (1 m a pixel) that the shader cuts, so they are sharp at any zoom. Parking lines, crossings, stop lines and joints are flat strips in one draw call. Street parking has no marks: they looked lost.
-- **Running** (`src/gait.js`, made by `tools/build_gait.py`): real motion capture from CMU, clips 35_01 walk, 09_01 jog, 104_48 sprint. Do not tune it by hand again; three rounds of that failed. 141_01 looks like a
+- **Running** (`src/gait.js`, made by `tools/build_gait.py`): real motion capture from CMU, clips 35_01 walk, 09_01 jog, 104_48 sprint. Joint angles stay as captured; three rounds of writing them by hand failed. 141_01 looks like a
   sprint but was recorded at half the stated frame rate.
+  The captured sprint is only 4.2 m/s, so played at 9 it was a fast jog. The user asked for strides that open up, time in the air and a leg that folds more behind (example: newgrounds.com/art/view/pupup/run-studies).
+  `gait()` now throws the hips in a true arc between steps and lets them sink on landing (about 9 cm in all jogging, 11 sprinting), `kick` lifts the heel and then the knee, and stride length does most of the work:
+  174 steps a minute jogging, 202 sprinting (it was 212 and 252).
   The hands close into loose fists as the pace picks up (`fist()` in `src/rig.js`, asked for by the user) and open again at a walk.
 - **Character** (`src/rig.js`, `src/hair.js`, `src/shape.js`): same 16 bones and one draw call. 8 tops, 6 bottoms, 3 shoes, 10 hairstyles. Hair is locks on a scalp; tips trail a spring that follows the head's movement and
   turning. Under a hat, hair is cut at height 1.70, so a new hat must sit there or lower.
