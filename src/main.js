@@ -120,7 +120,9 @@ async function main() {
   pass = createPassport({ store, S, player, H, G, clock, map, vccRec, touch, toast, ui: () => ui, look: () => ui.look, inRink: () => !!S.space && room?.name === 'Houston Field House' }); { const w = B.records.find(b => b.id === 'w81798265'); if (w) pass.setBox('winslow', w.box); }
 
   // ---- start: on the '86 Field walk, facing west into the light
-  travel(42, 3); player.look(1.32, -.04); S.yaw = 1.32; S.web = true; let time = 0, fN = 0; const dbg = { freeCam: null };
+  const home = () => { travel(42, 3); player.look(1.32, -.04); S.yaw = 1.32; }; home(); S.web = true; let time = 0, fN = 0; const dbg = { freeCam: null };
+  // stuck? straight back to the start, from anywhere, without a fade that could be waiting for something else
+  $('reset').onclick = () => { ui.hide(); if (S.space) outside(); home(); if (!titleOn) toast("You're back at the '86 Field."); };
   // the character panel: the body stands where it is, and the camera swings round to its face (drag to turn)
   const zero = new THREE.Vector3(), still = { ...S }; const portrait = dt => { Object.assign(still, { mode: 'foot', ground: true, yaw: S.yaw, slope: 0, brake: 0, push: 0, charge: 0, dive: 0 }); player.anim.update(dt, still, player.pos, zero); player.anim.mesh.visible = true; player.dots.visible = player.ride.board.visible = player.ride.bike.visible = false; const tall = camera.aspect < 1, d = tall ? 4.3 : 3.5, p = player.pos, cy = p.y + (tall ? .55 : 1.0), a = orbit.yaw, sx = Math.cos(a), sz = -Math.sin(a), off = tall ? 0 : -Math.min(1.25, .72 * camera.aspect); let D = d; const r = col.ray(p.x, cy, p.z, Math.sin(a), 0, Math.cos(a), d + .3); if (r) D = Math.max(1.4, r.t - .3); const x = p.x + Math.sin(a) * D * Math.cos(orbit.pitch), z = p.z + Math.cos(a) * D * Math.cos(orbit.pitch); camera.up.set(0, 1, 0); camera.position.set(x + sx * off, Math.max(cy + .25 - Math.sin(orbit.pitch) * D, H.at(x, z) + .3), z + sz * off); camera.lookAt(p.x + sx * off, cy - .02, p.z + sz * off); if (camera.fov !== 38) { camera.fov = S.fov = 38; camera.updateProjectionMatrix(); } };
   function frame(dt) {

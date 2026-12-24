@@ -119,3 +119,17 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
 - **Tricks** (`TRICKS` in `src/ride.js`): 28, each a line of turns. One is picked that fits the time left in the air and is not one of the last five. The board is the same from both ends, so half turns land clean. Spin directions follow skateboarding usage for a rider with the left foot in front. "The 'Tute Screw" is named after the real RPI tradition (archives.rpi.edu) and turns either way.
 - **Feet and hands are solved onto the deck, pedals and grips**, so they never float. The grabbing hand reaches the deck by bending at the hips, not by squatting lower.
 - **Racks** (`src/racks.js`): 14 places from OpenStreetMap plus the JEC court rack from a visitor's photo. Row direction is taken from the nearest wall. The style of rack, the number of bikes and their colours are made up, and the roof over the covered rack at Folsom is left out. A bike stays where it is left and is back in its rack once you are 190 m away.
+
+## Round 10: the phone version
+
+- **Asked for:** the joystick got stuck until a reload; buttons and joystick smaller and fainter; "keep the screen as minimal and clear as possible".
+- **Why it stuck.** Joystick and look each waited for the "finger up" of one finger and refused every new touch until then. Phones sometimes swallow that event.
+  `src/touch.js` now lets the newest finger take over, and one `release()` lets go of everything: first finger on an empty screen, blur, page hidden, a panel opening.
+  `src/map.js` follows the same rule. `tools/touch_test.js` checks it with real multi-touch: 68 of 68, against 30 of 68 on the old code.
+- **Buttons.** Line icons in thin rings: Jump and Swing 54 px, the others 44 px. Words show for the first 12 seconds of the first visit; the Controls list explains each icon.
+  Swing fades when nothing is in reach. Joystick ring 84 px, knob travel 42 px, full speed at 36 px, sprint past 52 px: change these together.
+- **Rest of the screen.** Map 76 px without a place name, one-line clock without the date, Menu and Passport as plain text. Only in phone media queries; desktop is unchanged.
+- **View.** Upright phones see 78 degrees instead of 70, from slightly further back, never more than 92. From an aspect of 1.3 nothing changes.
+- **Reset character** (menu, on every tab): for when someone is stuck. Straight back to the start on the '86 Field, from anywhere, indoors included, without a fade that could wait
+  for something. `player.go()` also clears broken numbers and puts the body back to standing. A bike you were on stays where you were.
+- **Known:** a tap on the round map right after flicking it does nothing (Chrome sends no click). In Voorhees the camera can end up inside a bookcase. Not yet tried on a real phone.
