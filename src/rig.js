@@ -79,11 +79,11 @@ export function buildBody(o) {
     if (tee) cuff(1.232, 1.247, slv + .0075, S.trim);
     if (hock) { cuff(.995, 1.03, slv + .007, S.trim); cuff(1.045, 1.058, slv + .007, S.trim); }
     if (knit) cuff(1.29, 1.315, slv + .004, S.trim);
-    // hand: wrist, palm, three fingers that curl a little, thumb in front. Palms face the legs
-    const h = a + 2, cx = x0 + g * .024;
+    // hand: wrist, palm, three fingers, thumb in front. Palms face the legs. aH marks what closes into a fist: -1 finger, -2 thumb, and the finger's middle line
+    const h = a + 2, cx = x0 + g * .024, closes = kind => { const m = G[G.length - 1].attributes.aH; for (let i = 0; i < m.count; i++) m.setXY(i, -kind, Math.abs(cx)); };
     loft(G, [[cx, .903, -.001, .022, .026, a + 1, h, .5], [cx, .87, -.003, .020, .035, h], [cx, .835, -.005, .020, .041, h], [cx - g * .002, .805, -.006, .017, .040, h]], S.skin, { n: 10, sq: 2.4 });
-    for (const [z, l] of [[-.033, .082], [-.006, .09], [.021, .076]]) loft(G, [[cx - g * .001, .815, z, .012, .0138, h], [cx - g * .004, .815 - l * .55, z, .0105, .013, h], [cx - g * .011, .815 - l * .86, z, .0092, .011, h], [cx - g * .014, .815 - l, z, .005, .006, h]], S.skin, { n: 7 });
-    loft(G, [[cx - g * .006, .868, -.024, .016, .018, h], [cx - g * .012, .835, -.046, .012, .0135, h], [cx - g * .015, .8, -.055, .0095, .011, h], [cx - g * .016, .783, -.057, .005, .006, h]], S.skin, { n: 7 });
+    for (const [z, l] of [[-.033, .082], [-.006, .09], [.021, .076]]) { loft(G, [[cx - g * .001, .815, z, .012, .0138, h], [cx - g * .002, .815 - l * .3, z, .0114, .0135, h], [cx - g * .004, .815 - l * .55, z, .0105, .013, h], [cx - g * .009, .815 - l * .8, z, .0095, .0115, h], [cx - g * .014, .815 - l, z, .005, .006, h]], S.skin, { n: 7 }); closes(1); }
+    loft(G, [[cx - g * .006, .868, -.024, .016, .018, h], [cx - g * .012, .835, -.046, .012, .0135, h], [cx - g * .015, .8, -.055, .0095, .011, h], [cx - g * .016, .783, -.057, .005, .006, h]], S.skin, { n: 7 }); closes(2);
   }
 
   // ---- details of the top
@@ -250,9 +250,12 @@ function hat(G, o) { const y = SKULL.y, dome = (r, sx, sy, sz, th, tilt, dy, slo
 
 export function bodyMaterial() {
   const bones = Array.from({ length: 16 }, () => new THREE.Matrix4()), cols = Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1));
-  return mat({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uB: { value: bones }, uC: { value: cols }, uAir: { value: new THREE.Vector4() }, uHair: { value: new THREE.Vector3() } },
-    vertexShader: `${SRGB} uniform mat4 uB[16]; uniform vec3 uC[8]; uniform vec4 uAir; uniform float uTime; attribute vec4 aB; attribute float aF, aT; attribute vec2 aH; varying vec3 vW, vN, vC, vP, vR, vA; varying float vT; ${SWAY}
-      void main() { mat4 m = uB[int(aB.x + .5)] * (1. - aB.z) + uB[int(aB.y + .5)] * aB.z; vec4 w = m * vec4(position, 1.); float s = uAir.w; w.xyz += uAir.xyz * aF * (.055 + .035 * sin(uTime * (9. + s * 14.) + position.y * 22. + position.x * 9.)) * s; w.xyz = sway(w.xyz, position, aH, uB[2]); vP = position; vR = normal; vT = aT; vW = w.xyz; vN = normalize(mat3(m) * normal);
+  return mat({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uB: { value: bones }, uC: { value: cols }, uAir: { value: new THREE.Vector4() }, uHair: { value: new THREE.Vector3() }, uFist: { value: 0 } },
+    vertexShader: `${SRGB} uniform mat4 uB[16]; uniform vec3 uC[8]; uniform vec4 uAir; uniform float uTime; attribute vec4 aB; attribute float aF, aT; attribute vec2 aH; varying vec3 vW, vN, vC, vP, vR, vA; varying float vT; ${SWAY} uniform float uFist;
+      // fingers and thumb roll in toward the palm along an arc, all in the unmoved body, before the bones
+      void fist(inout vec3 p, inout vec3 n) { if (aH.x > -.5 || uFist < .01) return; bool thumb = aH.x < -1.5; float g = sign(p.x), k = (thumb ? 15. : 34.) * uFist, top = thumb ? .85 : .815, l = max(top - p.y, 0.), a = l * k, c = cos(a), s = sin(a), d = abs(p.x) - aH.y, o = n.x * g;
+        p = vec3(g * (aH.y - (1. - c) / k + d * c), min(p.y, top) - (s / k + d * s) + l + max(p.y - top, 0.), p.z + (thumb ? l * .4 * uFist : 0.)); n = vec3(g * (o * c + n.y * s), n.y * c - o * s, n.z); }
+      void main() { vec3 pos = position, nor = normal; fist(pos, nor); mat4 m = uB[int(aB.x + .5)] * (1. - aB.z) + uB[int(aB.y + .5)] * aB.z; vec4 w = m * vec4(pos, 1.); float s = uAir.w; w.xyz += uAir.xyz * aF * (.055 + .035 * sin(uTime * (9. + s * 14.) + position.y * 22. + position.x * 9.)) * s; w.xyz = sway(w.xyz, position, aH, uB[2]); vP = position; vR = normal; vT = aT; vW = w.xyz; vN = normalize(mat3(m) * nor);
         vec3 t = uC[int(aB.w + .5)]; vC = lin(color * t); vA = lin(uC[7]); gl_Position = projectionMatrix * viewMatrix * w; }`,
     // cloth: 1 plaid, 2 knit ribs, 3 denim, 4 quilted sheen. A pattern finer than a pixel fades into its own average colour
     fragmentShader: `${LIGHT}${FOG} varying vec3 vW, vN, vC, vP, vR, vA; varying float vT;

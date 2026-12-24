@@ -13,7 +13,7 @@ const TRICKS = { front: [[-1, 0, 0], 1, 'tuck', .78], back: [[1, 0, 0], 1, 'tuck
 export function createAnim(ride) {
   let look = { ...DEFAULT }; const mesh = new THREE.Mesh(buildBody(look), bodyMaterial()), U = mesh.material.uniforms, bones = U.uB.value; mesh.frustumCulled = false; mesh.userData.cast = true;
   const sway = createSway(), q = PARENT.map(() => new Q4()), tq = PARENT.map(() => new Q4()), wq = PARENT.map(() => new Q4()), wp = PARENT.map(() => new V3()), e = new THREE.Euler(0, 0, 0, 'YXZ'), P = new Float32Array(48), tmp = new Q4(), tmp2 = new Q4(), v = new V3(), v2 = new V3(), DOWN = new V3(0, -1, 0), ONE = new V3(1, 1, 1), scl = new V3(1, 1, 1);
-  const tmpV = new V3(), root = new Q4(), rootT = new Q4(), spin = new Q4(), spinT = new Q4(), rootPos = new V3(), A = { phase: 0, state: '', since: 9, trick: null, tt: 0, last: '', land: 0, landT: 9, landDur: .4, roll: 9, rollDur: .52, grab: 0, arm: 1, idle: 0, drop: 0, time: 0, stance: 0, lagX: 0, lagZ: 0, bank: 0, turnRate: 0, pyaw: 0, hand: new V3(), hand2: new V3(), step: 0, wing: newWing(), fw: 0, lean: 0, sway: 0 }, A0 = { ...A };
+  const tmpV = new V3(), root = new Q4(), rootT = new Q4(), spin = new Q4(), spinT = new Q4(), rootPos = new V3(), A = { phase: 0, state: '', since: 9, trick: null, tt: 0, last: '', land: 0, landT: 9, landDur: .4, roll: 9, rollDur: .52, grab: 0, arm: 1, idle: 0, drop: 0, time: 0, stance: 0, lagX: 0, lagZ: 0, bank: 0, turnRate: 0, pyaw: 0, hand: new V3(), hand2: new V3(), step: 0, wing: newWing(), fw: 0, lean: 0, sway: 0, fist: 0 }, A0 = { ...A };
   const set = (b, x, y = 0, z = 0) => { P[b * 3] = x; P[b * 3 + 1] = y; P[b * 3 + 2] = z; }, add = (b, x, y = 0, z = 0) => { P[b * 3] += x; P[b * 3 + 1] += y; P[b * 3 + 2] += z; }, blend = (f, k) => { if (k <= 0) return; const o = P.slice(); f(); for (let i = 0; i < 48; i++) P[i] = mix(o[i], P[i], k); };
   const POSE = {
     tuck() { P.fill(0); for (const l of [B.legL, B.legR]) { set(l, 2.05, 0, l === B.legL ? -.08 : .08); set(l + 1, -2.25); set(l + 2, -.3); } set(B.hips, -.2); set(B.chest, -.62); set(B.head, -.35); for (const [a, s] of [[B.armL, -1], [B.armR, 1]]) { set(a, 1.05, 0, s * .3); set(a + 1, 1.35); set(a + 2, .2); } },
@@ -132,6 +132,7 @@ if (A.since > .28) k = 50; const lead = sp / L / k; let sink = 0; if (amt < 1) i
       holdGrip(W, 1, W.wr, B.armR, BIND, wp, wq, wq[B.chest]); holdGrip(W, -1, W.wl, B.armL, BIND, wp, wq, wq[B.chest]); if (H !== 1) { W.pos.sub(pos).multiplyScalar(H).add(pos); W.size *= H; } }
     scl.setScalar(1); for (let b = 0; b < 16; b++) { bones[b].compose(wp[b], wq[b], ONE); v.set(-BIND[b][0], -BIND[b][1], -BIND[b][2]); bones[b].multiply(TR.makeTranslation(v.x, v.y, v.z)); if (H !== 1) scaleAbout(bones[b], pos); }
     hand(A.hand, A.arm > 0 ? B.handR : B.handL, pos); hand(A.hand2, A.arm > 0 ? B.handL : B.handR, pos);
+    A.fist += ((st === 'ground' || st === 'wall' ? clamp((sp - 2) / 3.2, 0, .85) + clamp((sp - 5.2) / 24, 0, .15) : 0) - A.fist) * Math.min(1, dt * 7); U.uFist.value = A.fist;   // hands close loosely as the pace picks up
     U.uHair.value.copy(sway.step(dt, wp[B.head], wq[B.head]));
     v.set(-vel.x, -vel.y * .7, -vel.z); const l = v.length(), g = clamp(l / 22, 0, 1.25); v.multiplyScalar(l > .1 ? 1 / l : 0); U.uAir.value.set(v.x + .15, v.y, v.z + .1, .1 + g);
   }
