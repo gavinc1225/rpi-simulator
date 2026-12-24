@@ -1,7 +1,8 @@
 // anim.js: poses for the player's 16 bones. Every state writes target joint angles, and the joints ease toward them, so one move
 // flows into the next. Angles: +x swings a limb forward (a knee bends with -x, an elbow with +x), +z moves a hanging arm to +x.
 import * as THREE from 'three';
-import { B, PARENT, BIND, buildBody, bodyMaterial, DEFAULT } from './rig.js';
+import { B, PARENT, BIND, CHOICES, buildBody, bodyMaterial, DEFAULT } from './rig.js';
+import { createSway } from './hair.js';
 import { newWing, wingFrame, holdGrip } from './glider.js';
 import { stretch } from './ride.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), V3 = THREE.Vector3, Q4 = THREE.Quaternion;
@@ -10,7 +11,7 @@ const rgb = h => { const c = parseInt(h.slice(1), 16); return [(c >> 16) / 255, 
 const TRICKS = { front: [[-1, 0, 0], 1, 'tuck', .78], back: [[1, 0, 0], 1, 'tuck', .8], layout: [[1, 0, 0], 1, 'layout', 1.0], twist: [[.35, 1, 0], 1, 'layout', .85], star: [[0, 0, 1], 1, 'star', .95], tumble: [[-1, .25, 0], 2, 'tuck', 1.15], cork: [[-.75, .8, .3], 1, 'pike', .95], gainer: [[1, .2, 0], 2, 'tuck', 1.2] };
 export function createAnim(ride) {
   let look = { ...DEFAULT }; const mesh = new THREE.Mesh(buildBody(look), bodyMaterial()), U = mesh.material.uniforms, bones = U.uB.value; mesh.frustumCulled = false; mesh.userData.cast = true;
-  const q = PARENT.map(() => new Q4()), tq = PARENT.map(() => new Q4()), wq = PARENT.map(() => new Q4()), wp = PARENT.map(() => new V3()), e = new THREE.Euler(0, 0, 0, 'YXZ'), P = new Float32Array(48), tmp = new Q4(), tmp2 = new Q4(), v = new V3(), v2 = new V3(), DOWN = new V3(0, -1, 0), ONE = new V3(1, 1, 1), scl = new V3(1, 1, 1);
+  const sway = createSway(), q = PARENT.map(() => new Q4()), tq = PARENT.map(() => new Q4()), wq = PARENT.map(() => new Q4()), wp = PARENT.map(() => new V3()), e = new THREE.Euler(0, 0, 0, 'YXZ'), P = new Float32Array(48), tmp = new Q4(), tmp2 = new Q4(), v = new V3(), v2 = new V3(), DOWN = new V3(0, -1, 0), ONE = new V3(1, 1, 1), scl = new V3(1, 1, 1);
   const tmpV = new V3(), root = new Q4(), rootT = new Q4(), spin = new Q4(), spinT = new Q4(), rootPos = new V3(), A = { phase: 0, state: '', since: 9, trick: null, tt: 0, last: '', land: 0, landT: 9, landDur: .4, roll: 9, rollDur: .52, grab: 0, arm: 1, idle: 0, drop: 0, time: 0, stance: 0, lagX: 0, lagZ: 0, bank: 0, turnRate: 0, pyaw: 0, hand: new V3(), hand2: new V3(), step: 0, wing: newWing(), fw: 0, lean: 0, sway: 0 }, A0 = { ...A };
   const set = (b, x, y = 0, z = 0) => { P[b * 3] = x; P[b * 3 + 1] = y; P[b * 3 + 2] = z; }, add = (b, x, y = 0, z = 0) => { P[b * 3] += x; P[b * 3 + 1] += y; P[b * 3 + 2] += z; }, blend = (f, k) => { if (k <= 0) return; const o = P.slice(); f(); for (let i = 0; i < 48; i++) P[i] = mix(o[i], P[i], k); };
   const POSE = {
@@ -102,13 +103,14 @@ if (A.since > .28) k = 50; const lead = sp / L / k; let sink = 0; if (amt < 1) i
       holdGrip(W, 1, W.wr, B.armR, BIND, wp, wq, wq[B.chest]); holdGrip(W, -1, W.wl, B.armL, BIND, wp, wq, wq[B.chest]); if (H !== 1) { W.pos.sub(pos).multiplyScalar(H).add(pos); W.size *= H; } }
     scl.setScalar(1); for (let b = 0; b < 16; b++) { bones[b].compose(wp[b], wq[b], ONE); v.set(-BIND[b][0], -BIND[b][1], -BIND[b][2]); bones[b].multiply(TR.makeTranslation(v.x, v.y, v.z)); if (H !== 1) scaleAbout(bones[b], pos); }
     hand(A.hand, A.arm > 0 ? B.handR : B.handL, pos); hand(A.hand2, A.arm > 0 ? B.handL : B.handR, pos);
+    U.uHair.value.copy(sway.step(dt, wp[B.head]));
     v.set(-vel.x, -vel.y * .7, -vel.z); const l = v.length(), g = clamp(l / 22, 0, 1.25); v.multiplyScalar(l > .1 ? 1 / l : 0); U.uAir.value.set(v.x + .15, v.y, v.z + .1, .1 + g);
   }
   const TR = new THREE.Matrix4(), SM = new THREE.Matrix4(); let H = 1; const scaleAbout = (m, p) => m.premultiply(SM.makeTranslation(p.x, p.y, p.z).scale(scl.setScalar(H)).multiply(TR.makeTranslation(-p.x, -p.y, -p.z)));
   const hand = (o, b, pos) => { o.set(0, -.1, -.02).applyQuaternion(wq[b]).add(wp[b]); o.sub(pos).multiplyScalar(H).add(pos); };
   function chain(a, z, com, off, pos) { tmp2.copy(root).multiply(spin); for (let b = a; b <= z; b++) { const p = PARENT[b]; if (p < 0) { wq[0].copy(tmp2).multiply(q[0]); wp[0].set(0, BIND[0][1] - com, 0).applyQuaternion(tmp2); wp[0].x += pos.x; wp[0].y += pos.y + com + off; wp[0].z += pos.z; if (ride.R.sw > 0) { const w = ride.R.sw, u = w * w * (3 - 2 * w); wp[0].x += (pos.x + ride.R.off.x - wp[0].x) * u; wp[0].y += (pos.y + ride.R.off.y - wp[0].y) * u; wp[0].z += (pos.z + ride.R.off.z - wp[0].z) * u; } } else { wq[b].copy(wq[p]).multiply(q[b]); wp[b].set(BIND[b][0] - BIND[p][0], BIND[b][1] - BIND[p][1], BIND[b][2] - BIND[p][2]).applyQuaternion(wq[p]).add(wp[p]); } } }
   const paint = () => { const C = U.uC.value; [['#ffffff'], [look.cTop], [look.cBottom], [look.cSkin], [look.cHair], [look.cBag], [look.cShoes], [look.cTrim]].forEach((c, i) => C[i].set(...rgb(c[0]))); H = { Short: .94, Average: 1, Tall: 1.05 }[look.height] || 1; };
-  function dress(o) { const old = look; look = { ...DEFAULT, ...o }; if (['build', 'top', 'bottom', 'hairStyle', 'hat', 'extra', 'bag'].some(k => old[k] !== look[k])) { const g = buildBody(look); mesh.geometry.dispose(); mesh.geometry = g; } paint(); } paint();
-  const reset = () => { for (const x of [...q, root, spin]) x.identity(); for (const k in A0) if (typeof A0[k] === 'number') A[k] = A0[k]; A.trick = null; };   // back to standing, nothing left over
+  function dress(o) { const old = look; look = { ...DEFAULT, ...o }; if (Object.keys(CHOICES).some(k => k !== 'height' && old[k] !== look[k])) { const g = buildBody(look); mesh.geometry.dispose(); mesh.geometry = g; } paint(); } paint();
+  const reset = () => { for (const x of [...q, root, spin]) x.identity(); for (const k in A0) if (typeof A0[k] === 'number') A[k] = A0[k]; A.trick = null; sway.reset(); };   // back to standing, nothing left over
   return { mesh, A, update, reset, dress, trick, randomTrick, get look() { return look; }, land(v) { A.land = clamp((v - 3) / 15, 0, 1); A.landDur = .2 + A.land * .38; A.landT = 0; }, roll() { A.roll = 0; A.landT = 9; A.trick = null; }, rolling: () => A.roll < A.rollDur };
 }
