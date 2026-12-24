@@ -5,9 +5,10 @@ import { BRICK, BEDS, COURTYARD } from './court.js';
 import { FORECOURT } from './shops.js';
 import { slice } from './near.js';
 import * as THREE from 'three';
-import { PAL, LIGHT, FOG, OUT, U, mat } from './look.js';
+import { PAL, LIGHT, FOG, OUT, SRGB, U, mat } from './look.js';
 import { toPts, rng } from './geom.js';
 import { AREA, prepFields, paintFields } from './fields.js';
+import { tidy, roadField } from './roads.js';
 
 const floatTex = (h, nx, nz) => { const t = new THREE.DataTexture(h, nx, nz, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 export const HGT = /* glsl */`
@@ -26,6 +27,9 @@ export function heights(world, bin) {
   return { core, patch, outer, inCore, uniforms, at: (x, z) => has(patch, x, z) ? patch.at(x, z) : inCore(x, z) ? core.at(x, z) : outer.at(x, z) };
 }
 
+// bare asphalt and concrete, as painted far off and as the shader draws them near
+const ASPHALT = '#827f7b', CONCRETE = '#cdc6b7';
+const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(', ');
 const mkCanvas = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; };
 const hexA = (h, a) => { const c = parseInt(h.slice(1), 16); return `rgba(${c >> 16},${(c >> 8) & 255},${c & 255},${a})`; };
 export function paintGround(world, H, renderer, size) {
@@ -33,6 +37,7 @@ export function paintGround(world, H, renderer, size) {
   const poly = (c, rs, x, z) => { c.beginPath(); for (const q of rs) { q.forEach((p, i) => i ? c.lineTo(x(p[0]), z(p[1])) : c.moveTo(x(p[0]), z(p[1]))); c.closePath(); } c.fill('evenodd'); };
   const line = (c, pts, w, x, z) => { c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(x(p[0]), z(p[1])) : c.moveTo(x(p[0]), z(p[1]))); c.stroke(); };
   const areas = world.a.map(a => ({ k: a.k, n: a.n, r: a.r.map(q => toPts(q)) })), paths = world.p.map(p => ({ ...p, pts: toPts(p.p) })), blds = world.b.map(b => b.r.map(q => toPts(q)));
+  tidy(paths, blds);
   // surfaces seen in the walking tour that the map does not record: [kind, width, points]
   const EXTRA = [['mall', 8.4, [[-250, 146.5], [-215, 153], [-160, 163.5], [-112, 173]]], ['blue', 2.3, [[-148, -43.6], [-134, -41], [-116, -37]]], ['brick', 5.5, [[108, 232], [126, 236], [139, 238.6]]]];
   const within = q => paths.filter(p => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, z] of p.pts) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } return c > q.x0 - 9 && a < q.x0 + q.W + 9 && d > q.z0 - 9 && b < q.z0 + q.D + 9; });
@@ -49,21 +54,17 @@ export function paintGround(world, H, renderer, size) {
     if (fine) { g.lineJoin = 'round'; g.strokeStyle = 'rgba(92,66,50,.55)'; blds.forEach((q, i) => { if (world.b[i].n) for (const k of q) Ln([...k, k[0]], 3.4); }); }   // mulch beds along the walls
     if (near(AREA.x0 + AREA.W / 2, AREA.z0 + AREA.D / 2, 100)) paintFields(g, s, X, Z);
     g.fillStyle = PAL.paving; for (const a of areas) if (a.k === 'paving') P(a.r); g.fillStyle = PAL.water; for (const a of areas) if (a.k === 'water') P(a.r);
-    g.fillStyle = '#928f8c'; for (const a of areas) if (a.k === 'parking') P(a.r);
+    g.fillStyle = ASPHALT; for (const a of areas) if (a.k === 'parking') P(a.r);
     g.lineCap = g.lineJoin = 'round';
-    for (const [k, edge, col] of [['path', fine ? '#b8a878' : '#a9b070', PAL.path], ['steps', '#a59c8c', PAL.steps], ['road', '#c3bcae', PAL.road]]) for (const pass of [0, 1]) { g.strokeStyle = pass ? col : edge; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, p.w + (pass ? 0 : k === 'road' ? (fine ? .5 : 1.1) : (fine ? .3 : .5))); }
-    if (fine) { // paving joints across the walks, then the special surfaces
-      g.lineCap = 'butt'; g.strokeStyle = 'rgba(120,104,84,.30)'; for (const p of paths) if (p.k === 'path' && !p.e && !p.t && p.pts.some(q => near(q[0], q[1], 0))) for (let i = 0; i + 1 < p.pts.length; i++) { const [a, b] = [p.pts[i], p.pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, h = p.w / 2; for (let q = 1; q < L; q += 1.8) Ln([[a[0] + ux * q - uz * h, a[1] + uz * q + ux * h], [a[0] + ux * q + uz * h, a[1] + uz * q - ux * h]], .07); }
+    // roads and paths are painted 1.6 px narrow: near by the shader draws their true edges, and the blur stays hidden under them
+    for (const [k, col] of [['path', CONCRETE], ['steps', PAL.steps], ['road', ASPHALT]]) { if (k === 'steps') { g.strokeStyle = '#a59c8c'; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, p.w + (fine ? .3 : .5)); } g.strokeStyle = col; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, k === 'steps' ? p.w : Math.max(1, p.w - 1.6 / s)); }
+    if (fine) { // the special surfaces
       g.fillStyle = '#b98b69'; P([BRICK]); g.fillStyle = '#cbc2b2'; P([COURTYARD]); P([FORECOURT]); g.fillStyle = '#75614d'; for (const b of BEDS) P([b]);
       for (const [k, wd, pts] of EXTRA) for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, at = (q, t) => [a[0] + ux * q - uz * t, a[1] + uz * q + ux * t], h = wd / 2;
-        if (k === 'zebra') { g.strokeStyle = '#ece7dc'; for (let t = -h + .3; t <= h; t += .95) Ln([at(0, t), at(L, t)], .45); continue; }
         g.lineCap = 'round'; if (k === 'mall') { g.strokeStyle = '#b5ab9b'; Ln([a, b], wd + 1); } g.strokeStyle = { mall: '#cdc3bd', blue: '#a9adb8', brick: '#b0705c' }[k]; Ln([a, b], wd); g.lineCap = 'butt'; g.strokeStyle = k === 'brick' ? 'rgba(240,215,190,.35)' : 'rgba(110,100,105,.35)'; const st = k === 'brick' ? .5 : k === 'mall' ? .8 : 2.4; for (let q = 0; q < L; q += st) Ln([at(q, -h), at(q, h)], .07); if (k !== 'brick') for (let t = -h; t <= h; t += k === 'mall' ? 1.4 : .75) Ln([at(0, t), at(L, t)], .06); } g.lineCap = 'round'; }
-    g.strokeStyle = '#dbb963'; for (const p of paths) if (p.k === 'road' && p.w >= 7) { if (fine) for (const o of [-.16, .16]) { g.save(); g.translate(o * s, o * s); Ln(p.pts, .12); g.restore(); } else { g.setLineDash([3 * s, 4 * s]); Ln(p.pts, .22); g.setLineDash([]); } }
-    if (fine) { const done = []; g.lineCap = 'butt'; g.strokeStyle = '#ece7dc'; for (const r of paths) if (r.k === 'road' && r.w >= 7) for (const p of paths) if (p.k === 'path') for (let i = 0; i + 1 < p.pts.length; i++) for (let j = 0; j + 1 < r.pts.length; j++) { const [a, b] = [p.pts[i], p.pts[i + 1]], [c, d] = [r.pts[j], r.pts[j + 1]], ax = b[0] - a[0], az = b[1] - a[1], bx = d[0] - c[0], bz = d[1] - c[1], q = ax * bz - az * bx, L = Math.hypot(ax, az), M = Math.hypot(bx, bz); if (Math.abs(q) < .6 * L * M) continue; const u = ((c[0] - a[0]) * bz - (c[1] - a[1]) * bx) / q, v = ((c[0] - a[0]) * az - (c[1] - a[1]) * ax) / q; if (u < 0 || u > 1 || v < 0 || v > 1) continue; const x = a[0] + ax * u, z = a[1] + az * u; if (!near(x, z, 0) || done.some(o => Math.hypot(o[0] - x, o[1] - z) < 9)) continue; done.push([x, z]); const ux = ax / L, uz = az / L, rx = bx / M, rz = bz / M; for (let t = -r.w / 2 + .7; t < r.w / 2 - .3; t += 1.15) Ln([[x + ux * t - rx * 1.5, z + uz * t - rz * 1.5], [x + ux * t + rx * 1.5, z + uz * t + rz * 1.5]], .5); } g.lineCap = 'round'; }
-    if (world.c) { g.lineCap = 'butt'; g.strokeStyle = fine ? 'rgba(238,234,224,.75)' : 'rgba(238,234,224,.34)'; for (let i = 0; i < world.c.length; i += 4) if (world.c[i + 3] < 2) { const x = world.c[i] / 10, z = world.c[i + 1] / 10; if (!near(x, z, 4)) continue; const a = world.c[i + 2] * Math.PI / 180, c = Math.cos(a), q = Math.sin(a); for (const t of [-1.325, 1.325]) Ln([[x - c * 2.5 - q * t, z - q * 2.5 + c * t], [x + c * 2.5 - q * t, z + q * 2.5 + c * t]], fine ? .13 : .3); } }
     g.fillStyle = 'rgba(70,52,44,0.5)'; for (const b of blds) P(b);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.flipY = false;
-    let et = null; if (fine) { const [ec, e] = mkCanvas(cv.width, cv.height), L2 = (p, wd) => line(e, p, wd * s, X, Z); e.fillStyle = '#000'; e.fillRect(0, 0, ec.width, ec.height); e.fillStyle = '#f00'; for (const a of areas) if (a.k === 'paving' || a.k === 'parking') poly(e, a.r, X, Z); e.lineCap = e.lineJoin = 'round'; for (const k of ['path', 'steps', 'road']) { e.strokeStyle = k === 'road' ? '#ff0' : '#f00'; for (const p of paths) if (p.k === k && !p.t && !p.e) L2(p.pts, p.w + (k === 'road' ? .1 : 0)); } for (const [k, wd, pts] of EXTRA) if (k !== 'zebra') { e.strokeStyle = '#f00'; L2(pts, wd + .5); }
+    let et = null; if (fine) { const [ec, e] = mkCanvas(cv.width, cv.height), L2 = (p, wd) => line(e, p, wd * s, X, Z); e.fillStyle = '#000'; e.fillRect(0, 0, ec.width, ec.height); e.fillStyle = '#f00'; for (const a of areas) if (a.k === 'paving') poly(e, a.r, X, Z); e.lineCap = e.lineJoin = 'round'; e.strokeStyle = '#f00'; for (const p of paths) if (p.k === 'steps' && !p.t && !p.e) L2(p.pts, p.w); for (const [, wd, pts] of EXTRA) L2(pts, wd + .5);
       const d = e.getImageData(0, 0, ec.width, ec.height).data, o = new Uint8Array(ec.width * ec.height * 2); for (let i = 0, j = 0; i < d.length; i += 4) { o[j++] = d[i]; o[j++] = d[i + 1]; } et = new THREE.DataTexture(o, ec.width, ec.height, THREE.RGFormat); et.magFilter = et.minFilter = THREE.LinearFilter; et.unpackAlignment = 1; et.needsUpdate = true; ec.width = 1; }
     return [t, cv, s, et];
   };
@@ -75,8 +76,13 @@ export function paintGround(world, H, renderer, size) {
   m.lineJoin = 'round'; m.strokeStyle = '#0f0'; world.b.forEach((b, i) => { if (b.n && !b.k?.includes('retail')) for (const q of blds[i]) mL([...q, q[0]], 5); });
   m.fillStyle = m.strokeStyle = '#000'; m.lineCap = 'round'; for (const a of areas) if (a.k === 'paving' || a.k === 'water' || a.k === 'parking' || a.k === 'turf') mP(a.r);
   mP([BRICK]); mP([COURTYARD]); mP([FORECOURT]); for (const b of BEDS) mP([b]);
-  for (const p of paths) if (!p.t && !p.e) mL(p.pts, p.w + 1); for (const [, w, p] of EXTRA) mL(p, w + 1); for (const b of blds) { mP(b); for (const q of b) mL([...q, q[0]], .8); }
-  const md = m.getImageData(0, 0, mc.width, mc.height), mt = new THREE.DataTexture(new Uint8Array(md.data.buffer), mc.width, mc.height); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.needsUpdate = true;
+  for (const p of paths) if (p.k === 'steps' && !p.t && !p.e) mL(p.pts, p.w + 1); for (const [, w, p] of EXTRA) mL(p, w + 1); for (const b of blds) { mP(b); for (const q of b) mL([...q, q[0]], .8); }
+  const md = m.getImageData(0, 0, mc.width, mc.height);
+  // roads, lots and walks, from the distances: grass comes to within 10 cm of a kerb or a path (the .35 is where the grass shader cuts)
+  const field = roadField(paths, areas, { areas: [[BRICK], [COURTYARD], [FORECOURT], ...BEDS.map(b => [b])], strips: EXTRA.map(([, w, p]) => [w, p]) }, core);
+  for (let k = 0; k < field.length; k += 4) { const d = Math.min(field[k] - 140, field[k + 2] - 128, field[k + 3] - 140) * (3.2 / 127), v = Math.max(0, Math.round((d - .1 + .35) * 255)); if (v < md.data[k]) md.data[k] = v; if (v < md.data[k + 1]) md.data[k + 1] = v; }
+  const fieldTex = new THREE.DataTexture(field, core.W, core.D); fieldTex.magFilter = fieldTex.minFilter = THREE.LinearFilter; fieldTex.needsUpdate = true; fieldTex.onUpdate = () => { fieldTex.image.data = null; };   // 22 MB: the card has it
+  const mt = new THREE.DataTexture(new Uint8Array(md.data.buffer), mc.width, mc.height); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.needsUpdate = true;
   const maskAt = (x, z, c) => { const i = Math.floor(mx(x)), j = Math.floor(mz(z)); return i < 0 || j < 0 || i >= mc.width || j >= mc.height ? 0 : md.data[(j * mc.width + i) * 4 + c]; };
   const clearMask = rs => { const b = rs[0].reduce((q, p) => [Math.min(q[0], p[0]), Math.min(q[1], p[1]), Math.max(q[2], p[0]), Math.max(q[3], p[1])], [1e9, 1e9, -1e9, -1e9]); m.putImageData(md, 0, 0); m.fillStyle = '#000'; mP(rs); const x = Math.floor(mx(b[0])) - 1, z = Math.floor(mz(b[1])) - 1, w = Math.ceil(b[2] - b[0]) + 3, h = Math.ceil(b[3] - b[1]) + 3, q = m.getImageData(x, z, w, h).data; for (let j = 0; j < h; j++) md.data.set(q.subarray(j * w * 4, (j + 1) * w * 4), ((z + j) * mc.width + x) * 4); mt.needsUpdate = true; };
 
@@ -88,21 +94,51 @@ export function paintGround(world, H, renderer, size) {
   o.strokeStyle = '#a29a90'; o.lineCap = 'round'; for (const f of world.fr) line(o, toPts(f.slice(1), 1), Math.max(1.6, f[0] * os * 1.1), ox, ozz);
   o.fillStyle = PAL.water; for (const f of world.fw) poly(o, f.map(q => toPts(q, 1)), ox, ozz);
   const ot = new THREE.CanvasTexture(oc); ot.colorSpace = THREE.SRGBColorSpace; ot.flipY = false; ot.anisotropy = 4;
-  return { tex, fineTex, edgeTex, areaTex, areaEdge, outerTex: ot, mask: mt, maskAt, clearMask, canvas, fineCanvas, scale, paths, areas, blds };
+  return { tex, field: fieldTex, fineTex, edgeTex, areaTex, areaEdge, outerTex: ot, mask: mt, maskAt, clearMask, canvas, fineCanvas, scale, paths, areas, blds };
 }
 
 function normalTex(g) { const { h, nx, nz, s } = g, d = new Uint8Array(nx * nz * 2); for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 2) { const a = h[j * nx + Math.max(0, i - 1)], b = h[j * nx + Math.min(nx - 1, i + 1)], c = h[Math.max(0, j - 1) * nx + i], e = h[Math.min(nz - 1, j + 1) * nx + i], X = a - b, Z = c - e, l = Math.hypot(X, 2 * s, Z); d[k] = 127.5 + X / l * 127; d[k + 1] = 127.5 + Z / l * 127; } const t = new THREE.DataTexture(d, nx, nz, THREE.RGFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t; }
 
+// Roads, sidewalks, lots and paths, drawn over the painting from the distance picture. band(): the share of a pixel (half width w)
+// that lies between lo and hi, which smooths edges and fades lines thinner than a pixel. Past about 1.2 m a pixel, the painting shows.
+// Inside the two ifs every texture is read at a level we name, never one the card works out: otherwise it runs them for every pixel.
+const PAVE = /* glsl */`float hard = 0.; { vec2 px = dFdx(vW.xz); float fade = 1. - smoothstep(.6, 1.2, length(px));
+        vec4 d = (textureLod(uField, pc, 0.) * 255. - 128.) * (3.2 / 127.), w = max(fwidth(d) * .75, vec4(.012));
+        if (fade > 0. && (d.r - w.r < .3 || d.b - w.b < 0. || d.a - w.a < .3)) { float lod = log2(max(length(px), 1e-4) * 29.);
+          #define band(x, lo, hi, w) clamp((min(x + w, hi) - max(x - w, lo)) / (2. * w), 0., 1.)
+          #define under(x, w) clamp(.5 - x / (2. * w), 0., 1.)
+          float n1 = textureLod(uNoise, vW.xz * .9 / 8., lod).b - .5, n2 = textureLod(uNoise, vW.xz * 3.1 / 8., lod + 1.8).b - .5;
+          vec3 asph = lin(vec3(${rgb(ASPHALT)})) * (1. + .12 * n1 + .10 * n2), conc = lin(vec3(${rgb(CONCRETE)})) * (1. + .08 * n1 + .05 * n2), stone = lin(vec3(.86, .83, .76)) * (1. + .08 * n1);
+          float walk = under(d.b, w.b), lot = under(d.a, w.a), road = under(d.r, w.r), open = clamp(.5 + (d.a - .3) / (2. * w.a), 0., 1.), off = clamp(.5 + (d.r - .3) / (2. * w.r), 0., 1.);
+          vec3 c = mix(a, conc, walk);
+          c = mix(c, conc * .84, band(d.b, -.06, 0., w.b) * off * open * (1. - smoothstep(.2, .6, textureLod(uEdge, pp, 0.).r)));
+          c = mix(c, asph, lot);
+          c = mix(c, stone, band(d.a, 0., .3, w.a) * off);
+          c = mix(c, stone * .8, band(d.a, 0., .04, w.a) * off);
+          c = mix(c, asph, road);
+          c *= 1. - .12 * smoothstep(-.4, -.04, d.r) * road * open;
+          float kerb = (1. - lot) * max(walk, open);
+          c = mix(c, stone, band(d.r, 0., .3, w.r) * kerb);
+          c = mix(c, stone * .68, band(d.r, 0., .04, w.r) * kerb);
+          // (d.g counts 2 to the metre.) Near a junction the line was blanked: the distance beside it is then full or changes too fast
+          float g = abs(d.g) / 2.;
+          if (d.r < -.9 && g < .6) { vec2 t = .5 / uCore.zw; vec4 n = (vec4(textureLod(uField, pc + vec2(t.x, 0.), 0.).g, textureLod(uField, pc - vec2(t.x, 0.), 0.).g, textureLod(uField, pc + vec2(0., t.y), 0.).g, textureLod(uField, pc - vec2(0., t.y), 0.).g) * 255. - 128.) / 127. * 1.6;
+            float wg = max(w.g * .5, .012), ok = (1. - smoothstep(1.25, 1.6, length(n.xz - n.yw))) * (1. - smoothstep(.8, .95, max(max(abs(n.x), abs(n.y)), max(abs(n.z), abs(n.w)))));
+            c = mix(c, lin(vec3(.82, .68, .36)), band(g, .065, .175, wg) * ok * clamp((-.9 - d.r) * 4., 0., 1.)); }
+          hard = fade * max(max(walk, lot), max(road, band(d.r, 0., .3, w.r)));
+          a = mix(a, c, fade); } }`;
+
 export function terrain(H, G) {
   const group = new THREE.Group(), { core, patch, outer } = H, TS = 128;
-  const shade = (far, map) => `${LIGHT}${FOG} ${far ? 'uniform sampler2D uMap; uniform vec4 uRect; varying vec3 vN;' : 'uniform sampler2D uMap, uFine, uEdge, uFine2, uEdge2, uNc, uNp; uniform vec4 uCore, uPatch, uArea; vec3 crisp(sampler2D tx, sampler2D ed, vec2 pp) { vec2 px = 1. / vec2(textureSize(ed, 0)), m = texture2D(ed, pp).rg, fd = fwidth(pp / px); float ch = step(abs(m.g - .5), abs(m.r - .5)), mv = mix(m.r, m.g, ch); vec2 sp = pp; if (mv > .02 && mv < .98 && max(fd.x, fd.y) < 1.2) { vec2 ex = texture2D(ed, pp + vec2(px.x * 1.5, 0.)).rg - texture2D(ed, pp - vec2(px.x * 1.5, 0.)).rg, ez = texture2D(ed, pp + vec2(0., px.y * 1.5)).rg - texture2D(ed, pp - vec2(0., px.y * 1.5)).rg; vec2 gd = vec2(mix(ex.r, ex.g, ch), mix(ez.r, ez.g, ch)); sp += normalize(gd + 1e-5) * px * 2.2 * clamp((mv - .5) / max(fwidth(mv) * .8, .01), -1., 1.); } return texture2DGradEXT(tx, sp, dFdx(pp), dFdy(pp)).rgb; }'} varying vec3 vW;
+  const shade = (far, map) => `${LIGHT}${FOG} ${far ? 'uniform sampler2D uMap; uniform vec4 uRect; varying vec3 vN;' : SRGB + ' uniform sampler2D uMap, uFine, uEdge, uFine2, uEdge2, uNc, uNp, uField; uniform vec4 uCore, uPatch, uArea; vec3 crisp(sampler2D tx, sampler2D ed, vec2 pp) { vec2 px = 1. / vec2(textureSize(ed, 0)), m = texture2D(ed, pp).rg, fd = fwidth(pp / px); float ch = step(abs(m.g - .5), abs(m.r - .5)), mv = mix(m.r, m.g, ch); vec2 sp = pp; if (mv > .02 && mv < .98 && max(fd.x, fd.y) < 1.2) { vec2 ex = texture2D(ed, pp + vec2(px.x * 1.5, 0.)).rg - texture2D(ed, pp - vec2(px.x * 1.5, 0.)).rg, ez = texture2D(ed, pp + vec2(0., px.y * 1.5)).rg - texture2D(ed, pp - vec2(0., px.y * 1.5)).rg; vec2 gd = vec2(mix(ex.r, ex.g, ch), mix(ez.r, ez.g, ch)); sp += normalize(gd + 1e-5) * px * 2.2 * clamp((mv - .5) / max(fwidth(mv) * .8, .01), -1., 1.); } return texture2DGradEXT(tx, sp, dFdx(pp), dFdy(pp)).rgb; }'} varying vec3 vW;
     void main() { ${map}
       vec3 q = texture2D(uNoise, vW.xz * ${far ? '.0011' : '.0085'}).rgb, w = texture2D(uNoise, vW.xz * ${far ? '.006' : '.09'}).rgb;
-      a *= .90 + .20 * q.r; a *= .93 + .14 * w.g; a = mix(a, a * vec3(1.12, 1.04, .82), smoothstep(.45, .7, q.g) * .5); ${far ? '' : 'a *= mix(1., .86, smoothstep(.12, .5, 1. - n.y));'}
+      a *= .90 + .20 * q.r; a *= .93 + .14 * w.g; a = mix(a, a * vec3(1.12, 1.04, .82), smoothstep(.45, .7, q.g) * ${far ? '.5' : '.5 * (1. - hard)'}); ${far ? '' : 'a *= mix(1., .86, smoothstep(.12, .5, 1. - n.y));'}
       vec3 c = light(a, n, ${far ? '1.' : 'shadowAt(vW, n)'}); ${OUT('fog(c, vW)')} }`;
-  const m = mat({ uniforms: { ...H.uniforms, uMap: { value: G.tex }, uFine: { value: G.fineTex }, uEdge: { value: G.edgeTex }, uFine2: { value: G.areaTex }, uEdge2: { value: G.areaEdge }, uArea: { value: new THREE.Vector4(AREA.x0, AREA.z0, AREA.W, AREA.D) }, uNc: { value: normalTex(core) }, uNp: { value: normalTex(patch) } },
+  const m = mat({ uniforms: { ...H.uniforms, uMap: { value: G.tex }, uFine: { value: G.fineTex }, uEdge: { value: G.edgeTex }, uFine2: { value: G.areaTex }, uEdge2: { value: G.areaEdge }, uField: { value: G.field }, uArea: { value: new THREE.Vector4(AREA.x0, AREA.z0, AREA.W, AREA.D) }, uNc: { value: normalTex(core) }, uNp: { value: normalTex(patch) } },
     vertexShader: `precision highp float; ${HGT} attribute vec2 iT; varying vec3 vW; void main() { vec2 p = iT + position.xz * ${TS}.; float y = hgt(p); vW = vec3(p.x, y - position.y, p.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
     fragmentShader: shade(false, `vec2 pc = (vW.xz - uCore.xy) / uCore.zw, pp = (vW.xz - uPatch.xy) / uPatch.zw, e = min(pp, 1. - pp) * uPatch.zw; float k = smoothstep(0., 6., min(e.x, e.y)); vec3 a = texture2D(uMap, pc).rgb, f = crisp(uFine, uEdge, pp); vec2 p2 = (vW.xz - uArea.xy) / uArea.zw, e2 = min(p2, 1. - p2) * uArea.zw; vec3 f2 = crisp(uFine2, uEdge2, p2); a = mix(a, f2, smoothstep(0., 6., min(e2.x, e2.y))); a = mix(a, f, k);
+      ${PAVE}
       vec2 tc = (pc * uCore.zw * .5 + .5) / vec2(textureSize(uNc, 0)), tp = (pp * uPatch.zw + .5) / vec2(textureSize(uNp, 0)), nn = mix(texture2D(uNc, tc).rg, texture2D(uNp, tp).rg, k) * 2. - 1.; vec3 n = normalize(vec3(nn.x, sqrt(max(.02, 1. - dot(nn, nn))), nn.y));`) });
   // four levels of flat grid, each with a skirt that hides the seams between levels
   const grid = n => { const P = [], I = [], v = (i, j, d) => { P.push(i / n, d, j / n); return P.length / 3 - 1; }; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) v(i, j, 0); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, e = c + 1; I.push(a, c, b, c, e, b); }
