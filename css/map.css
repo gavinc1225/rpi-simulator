@@ -9,3 +9,5 @@
 @media (max-width: 700px) { #map { width: 104px; height: 104px; right: calc(12px + var(--r)); top: calc(12px + var(--t)); } }
 @media (max-height: 480px) { #map { width: 96px; height: 96px; } }
 @media (max-width: 700px), (max-height: 480px) { #big { padding: 0; } #big > div { border-radius: 6px; box-shadow: none; } #big .close { left: calc(12px + var(--l)); top: calc(12px + var(--t)); } #mapzoom { right: calc(12px + var(--r)); bottom: calc(14px + var(--b)); } #mapfoot { left: calc(14px + var(--l)); bottom: calc(10px + var(--b)); } }
+/* phones: small and light, so the view stays clear (the canvas follows this size, see fitMini) */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 700px), (pointer: coarse) and (max-height: 480px) { #map { width: 76px; height: 76px; right: calc(10px + var(--r)); top: calc(8px + var(--t)); opacity: .75; border-width: 1px; box-shadow: 0 2px 12px rgb(10 10 14 / .25); } }
