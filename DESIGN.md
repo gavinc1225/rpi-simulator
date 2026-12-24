@@ -160,4 +160,4 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
   sprint but was recorded at half the stated frame rate.
 - **Character** (`src/rig.js`, `src/hair.js`, `src/shape.js`): same 16 bones and one draw call. 8 tops, 6 bottoms, 3 shoes, 10 hairstyles. Hair is locks on a scalp; tips trail a spring that follows the head's movement and
   turning. Under a hat, hair is cut at height 1.70, so a new hat must sit there or lower.
-- **Known:** on a desktop the new look costs a little frame time. Shoes sink a few centimetres into stairs. The backpack hides the jersey number. A skirt folds stiffly on the bike. Not yet tried on a real phone.
+- **Known:** frame time is as before on a desktop and about .5 ms more at phone quality, both measured on the laptop. Shoes sink a few centimetres into stairs. The backpack hides the jersey number. A skirt folds stiffly on the bike. Not yet tried on a real phone.
