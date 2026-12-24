@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { B, PARENT, BIND, buildBody, bodyMaterial, DEFAULT } from './rig.js';
 import { newWing, wingFrame, holdGrip } from './glider.js';
+import { stretch } from './ride.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), V3 = THREE.Vector3, Q4 = THREE.Quaternion;
 const rgb = h => { const c = parseInt(h.slice(1), 16); return [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; };
 // what the body does between two swings: [axis, turns, pose, seconds]
@@ -50,7 +51,7 @@ export function createAnim(ride) {
       set(a + 1, W3(r, .30, .90, 1.08) + Math.cos(2 * q1) * W3(r, .03, .17, .21) + Math.cos(q1) * W3(r, -.13, .27, .17), 0, 0); set(a + 2, W3(r, .08, .02, .02) + Math.cos(q2) * W3(r, -.10, .24, .24), 0, g * (Math.cos(q2) * W3(r, .12, .17, .17) - W3(r, 0, .12, .12))); } }
   function idlePose(t) { const b = Math.sin(t * 1.7), s = Math.sin(t * .42), k = clamp(s * 2.2, -1, 1); P.fill(0); set(B.hips, 0, k * .05, k * .045); set(B.chest, -.03 + b * .014, -k * .06, -k * .06); set(B.head, .02 - b * .01, Math.sin(t * .31) * .35 * clamp(Math.sin(t * .13) * 3, 0, 1), k * .02); set(B.armL, .05 + b * .01, 0, -.11); set(B.armR, .02 + b * .01, 0, .11); set(B.foreL, .24); set(B.foreR, .2); set(B.legL, .03 + Math.max(0, k) * .16, 0, -.05 - k * .045); set(B.shinL, -.05 - Math.max(0, k) * .26); set(B.footL, .02 + Math.max(0, k) * .1); set(B.legR, .03 + Math.max(0, -k) * .16, 0, .05 - k * .045); set(B.shinR, -.05 - Math.max(0, -k) * .26); set(B.footR, .02 + Math.max(0, -k) * .1); }
   const crouch = (c, reach = 0) => { for (const [l, s] of [[B.legL, -1], [B.legR, 1]]) { P[l * 3] = mix(P[l * 3], 1.35, c); P[l * 3 + 2] = mix(P[l * 3 + 2], s * .16, c); P[l * 3 + 3] = mix(P[l * 3 + 3], -2.0, c); P[l * 3 + 6] = mix(P[l * 3 + 6], .62, c); } P[B.chest * 3] = mix(P[B.chest * 3], -.75, c); P[B.head * 3] = mix(P[B.head * 3], .45, c); for (const [a, s] of [[B.armL, -1], [B.armR, 1]]) { P[a * 3] = mix(P[a * 3], reach, c); P[a * 3 + 2] = mix(P[a * 3 + 2], s * .45, c); P[a * 3 + 3] = mix(P[a * 3 + 3], .5, c); } };
-  function trick(name, dur) { const T = TRICKS[name]; if (!T) return; A.trick = { axis: new V3(...T[0]).normalize(), turns: T[1], pose: T[2], dur: dur ? clamp(dur, .5, T[3] * 1.25) : T[3], name }; A.tt = 0; A.last = name; }
+  function trick(name, dur) { const T = TRICKS[name]; if (!T) return; A.trick = { axis: new V3(...T[0]).normalize(), turns: T[1], pose: T[2], dur: dur ? clamp(dur, .5, T[3] * 1.25) : T[3], name, r: 0, n: 1 }; A.tt = 0; A.last = name; }
   function randomTrick(air, speed) { if (air < .5) return; const list = Object.keys(TRICKS).filter(k => k !== A.last && (TRICKS[k][1] === 1 || air > 1.05 && speed > 15)); trick(list[Math.random() * list.length | 0], Math.min(air * .92, 1.25)); }
 
   // S is the player's state (see player.js); returns nothing, leaves bone matrices and hand positions ready
@@ -84,7 +85,7 @@ if (A.since > .28) k = 50; const lead = sp / L / k; let sink = 0; if (amt < 1) i
       for (const [l, a, s] of [[B.legL, B.armL, -1], [B.legR, B.armR, 1]]) { set(a, 2.6, 0, s * .2); set(a + 1, .3); set(l, .1 - .2 * f + kick * (s > 0 ? .75 : .3) + Math.sin(T * 1.7 + s * .9) * .09, 0, s * (.05 + .03 * Math.sin(T * 1.3 + s)) - (S.wingTilt || 0) * .25); set(l + 1, -.32 - kick * .5 - Math.sin(T * 1.9 + s) * .1 - (s > 0 ? .22 : 0)); set(l + 2, -.55); } set(B.chest, .06 + .1 * f, 0, (S.wingTilt || 0) * .15); set(B.head, .06 + .34 * f, clamp(A.turnRate * .18, -.35, .35), 0); }
     else if (riding) { free = true; ride.pose(dt, S, A, pos, vel, set); k = A.since < .25 ? 12 : 22; }
     // flips play over whatever the air pose is
-    if (A.trick) { A.tt += dt; const T = A.trick, t = clamp(A.tt / T.dur, 0, 1), w = Math.sin(clamp(t * 1.12, 0, 1) * Math.PI) ** .6, y = t < .12 ? t * t / .24 * 1 : t; spinT.setFromAxisAngle(T.axis, ease(mix(t, y, .4)) * TAU * T.turns); blend(POSE[T.pose], w); k = 18; free = true; if (t >= 1 || st === 'ground' && A.roll > A.rollDur || !/air|ground/.test(st)) { A.trick = null; if (t < 1) A.unwind = 1; } }
+    if (A.trick) { const T = A.trick, { u: t, m } = stretch(T, dt, S.more, S.air, st === 'ground'), w = Math.sin(clamp(t * 1.12, 0, 1) * Math.PI) ** .6, y = t < .12 ? t * t / .24 * 1 : t; spinT.setFromAxisAngle(T.axis, (ease(mix(t, y, .4)) * T.turns + m) * TAU); A.tt = t * T.dur; blend(POSE[T.pose], w); k = 18; free = true; if (t >= 1 || st === 'ground' && A.roll > A.rollDur || !/air|ground/.test(st)) { A.trick = null; if (t < 1) A.unwind = 1; } }
     else if (!(A.roll < A.rollDur && st === 'ground')) spinT.identity();
     // ease joints and body; spinning itself is exact so full turns never unwind backwards
     const f = 1 - Math.exp(-k * dt); for (let b = 0; b < 16; b++) { e.set(P[b * 3], P[b * 3 + 1], P[b * 3 + 2]); tq[b].setFromEuler(e); q[b].slerp(tq[b], f); }

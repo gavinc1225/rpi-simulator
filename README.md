@@ -5,7 +5,7 @@ An unofficial, walkable RPI on a fall evening. Plain ES modules and a vendored t
     python3 tools/serve.py 5390     # then open http://127.0.0.1:5390/
 
 WASD walk, Shift sprint, Space jump (again in the air: flip), hold C and let go for a big jump, hold the left mouse button or R to swing, X glider,
-Shift beside a wall in the air to run along it, B skateboard (Shift pushes, Space twice is a random trick), E enter a building or take a bike from a bike rack (B gets off), M map, H controls. Every key can be changed in Menu > Controls. On phones: left thumb
+Shift beside a wall in the air to run along it, B skateboard (Shift pushes, Space twice is a random trick, hold it for more turns), E enter a building or take a bike from a bike rack (B gets off), M map, H controls. Every key can be changed in Menu > Controls. On phones: left thumb
 walks, right thumb looks, buttons for the rest. Stuck? Menu, then Reset character.
 
 - `DESIGN.md` the brief and the decisions. `src/styles.js` every building's materials, and whether a photo of it was seen.

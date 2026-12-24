@@ -41,6 +41,21 @@ export const TRICKS = {
   'Backflip': { over: 1, tuck: 1, air: .85, dur: 1.15 }, "The 'Tute Screw": { screw: 1, flip: 2, air: .85, dur: 1.2, rare: 1 },
 };
 
+// what a trick is called after n rounds of it. Tricks that are held, not turned, just get longer
+const TIMES = ['', '', 'Double', 'Triple', 'Quadruple', 'Quintuple', 'Sextuple'], times = n => TIMES[n] || n + ' times', low = s => s[0].toLowerCase() + s.slice(1), turned = T => T.flip || T.shuv || T.wrap || T.spin || T.over || T.screw;
+const SAY = { 'Pop shuvit': n => `${180 * n} shuvit`, 'Frontside shuvit': n => `Frontside ${180 * n} shuvit`, '360 flip': n => `${360 * n} ${low(times(n))} flip`, 'Double kickflip': n => times(n + 1) + ' kickflip', 'Kickflip 360': n => `${times(n)} kickflip ${360 * n}`, "The 'Tute Screw": n => times(n) + " 'Tute Screw" };
+export const title = (name, n) => n < 2 ? name : !turned(TRICKS[name]) ? 'Long ' + low(name) : SAY[name] ? SAY[name](n) : name.includes('360') ? name.replace('360', 360 * n) : `${times(n)} ${low(name)}`;
+
+// a trick through time, on the board or on foot. r: rounds done, n: rounds planned. It winds up for half a round, unwinds for half a round, and in between it goes on for
+// as long as Space is held and there is air left to land it (`left`, seconds). Gives u, 0 to 1 through the shape of the trick with a stop at .5, and m, the extra rounds so far
+const FAST = 1.7, HURRY = 1.35;
+export function stretch(q, dt, held, left, ground, keep) {
+  const need = () => q.dur * (q.r < .5 ? 1 - q.r + (q.n - 1) / FAST : Math.min(.5, q.n - q.r) + Math.max(0, q.n - .5 - q.r) / FAST), room = left * .94;
+  if (ground && q.r < q.n - .5) q.n = Math.max(1, keep ? q.r + .5 : Math.min(q.n, Math.ceil(q.r + .5)));
+  q.r += dt / q.dur * (ground ? 3.5 : clamp(need() / Math.max(.01, room), 1, HURRY)) * (q.r >= .5 && q.r < q.n - .5 ? FAST : 1);
+  if (q.r >= q.n - .5 && !q.out) { if (!held || ground) q.out = true; else if (keep) { if (room > q.dur * .5) q.n = q.r + .5; else q.out = true; } else { q.n++; if (need() > room * HURRY) { q.n--; q.out = true; } } }
+  return { u: clamp(q.r < .5 ? q.r : q.r < q.n - .5 ? .5 : q.r - q.n + 1, 0, 1), m: clamp(q.r - .5, 0, q.n - 1) }; }
+
 export function createRide(scene) {
   const solid = solidMaterial({ side: THREE.DoubleSide }), mk = g => { const m = new THREE.Mesh(g, solid); m.frustumCulled = false; m.userData.cast = true; return m; };
   const board = mk(boardGeo()); board.visible = false; const bike = new THREE.Group(), fr = mk(frame('#c8283c')), fo = mk(fork('#c8283c')), w1 = mk(wheel()), w2 = mk(wheel()), cr = mk(cranks()), kits = new Map([['#c8283c', [fr.geometry, fo.geometry]]]); const steer = new THREE.Group(); steer.position.set(...FHUB); fo.position.set(0, -FHUB[1], -FHUB[2]); steer.add(fo, w2); w1.position.set(...HUB); cr.position.set(...BB); bike.add(fr, w1, cr, steer); bike.visible = false; scene.add(board, bike);
@@ -49,20 +64,21 @@ export function createRide(scene) {
   const F = R.F, put = (o, x, y, z) => o.set(x, y, z).applyQuaternion(F.q).add(F.p);
 
   function start(air, S) { // picks a trick that fits the time left in the air
-    const fit = Object.keys(TRICKS).filter(n => (TRICKS[n].air || .4) <= air && !R.last.includes(n) && (!TRICKS[n].rare || Math.random() < .5)); if (!fit.length) return null; return begin(fit[Math.random() * fit.length | 0], air, S); }
-  function begin(name, air, S) { const T = TRICKS[name]; if (!T) return null; R.last.push(name); if (R.last.length > 5) R.last.shift(); R.trick = { T, name, t: 0, dur: clamp(air * .9, .42, T.dur || .85), way: Math.random() < .5 ? -1 : 1 }; return name; }
+    const fit = Object.keys(TRICKS).filter(n => (TRICKS[n].air || .4) <= air && !R.last.includes(n) && (!TRICKS[n].rare || Math.random() < .5) && (air < 1 || !/^Ollie/.test(n))); if (!fit.length) return null; return begin(fit[Math.random() * fit.length | 0], air, S); }
+  function begin(name, air, S) { const T = TRICKS[name]; if (!T) return null; R.last.push(name); if (R.last.length > 5) R.last.shift(); const top = air < 1 || !turned(T) ? T.dur || .85 : T.spin || T.over || T.screw ? .8 : .62;   // high up it turns quicker, so holding on is worth it
+    R.trick = { T, name, r: 0, n: 1, dur: clamp(air * .9, .42, top), way: Math.random() < .5 ? -1 : 1 }; return name; }
 
   // ---- the pose on the board. set() writes joint angles for the loose joints; the rest goes to R for limbs() below
   function onBoard(dt, S, A, pos, vel, set) {
     const sp = Math.hypot(vel.x, vel.z), air = !S.ground, k = r => 1 - Math.exp(-r * dt); R.dep = Math.min(1, R.dep + dt / .34); R.face += ((S.pushing ? 1 : 0) - R.face) * k(9); const face = R.face, sl = S.slide || 0;
-    let T = null, u = 0, w = 0, s = 0, g = 0; if (R.trick) { const q = R.trick; q.t += dt / q.dur * (S.ground ? 3.5 : 1); T = q.T; u = clamp(q.t, 0, 1); w = ramp(u, 0, .22) * (1 - ramp(u, .74, .97)); s = clamp((u - .08) / .76, 0, 1); s = mix(s, ease(s), .55); g = T.grab ? ramp(u, .1, .32) * (1 - ramp(u, .68, .9)) : 0; if (q.t >= 1) { R.trick = null; } }
+    let T = null, u = 0, m = 0, w = 0, s = 0, g = 0; if (R.trick) { const q = R.trick; T = q.T; const n = q.n, keep = !turned(T); ({ u, m } = stretch(q, dt, S.more, S.air, S.ground, keep)); if (keep ? !q.long && m * q.dur > .25 : q.n > n) { q.long = true; S.trick = title(q.name, keep ? 2 : q.n); S.tricks++; } w = ramp(u, 0, .22) * (1 - ramp(u, .74, .97)); s = clamp((u - .08) / .76, 0, 1); s = mix(s, ease(s), .55); g = T.grab ? ramp(u, .1, .32) * (1 - ramp(u, .68, .9)) : 0; if (q.r >= q.n) R.trick = null; }
     // the whole ride: heading, slope and lean, then any turn that rider and board make together, about the rider's middle
     F.q.setFromEuler(e.set(S.pitch || 0, S.yaw, -(S.bank || 0) * .35)); F.p.copy(pos); const way = R.trick?.way || 1;
-    if (T && (T.spin || T.over || T.screw)) { a.set(0, .62, 0).applyQuaternion(F.q); F.p.add(a); const f = ease(clamp((u - .04) / .86, 0, 1)); if (T.spin) qa.setFromAxisAngle(Y, T.spin * TAU * f); else if (T.over) qa.setFromAxisAngle(X, TAU * f); else qa.setFromAxisAngle(b.set(.15, .62, .77).normalize(), way * TAU * f); F.q.multiply(qa); F.p.sub(a.set(0, .62, 0).applyQuaternion(F.q)); }
+    if (T && (T.spin || T.over || T.screw)) { a.set(0, .62, 0).applyQuaternion(F.q); F.p.add(a); const f = ease(clamp((u - .04) / .86, 0, 1)); if (T.spin) qa.setFromAxisAngle(Y, T.spin * TAU * (f + m)); else if (T.over) qa.setFromAxisAngle(X, TAU * (f + m)); else qa.setFromAxisAngle(b.set(.15, .62, .77).normalize(), way * TAU * (f + m)); F.q.multiply(qa); F.p.sub(a.set(0, .62, 0).applyQuaternion(F.q)); }
     // the board under it
     const pop = S.pop < .3 ? Math.sin(clamp(S.pop / .3, 0, 1) * Math.PI) : 0, dep = ease(R.dep); let bx = 0, by = Math.sin(pop * .5) * .2, bz = 0; qb.identity();
-    if (T) { by += .02 * w + (T.grab ? .1 * g : 0); if (T.shuv || T.shifty) qb.multiply(qa.setFromAxisAngle(Y, T.shifty ? -1.35 * Math.sin(u * Math.PI) : T.shuv * TAU * s)); if (T.flip) qb.multiply(qa.setFromAxisAngle(Z, T.flip * way * TAU * s));
-      if (T.wrap) { const th = TAU * s, r = .11; qb.setFromAxisAngle(X, th); a.set(0, -r, -.24).applyQuaternion(qb); by += r + a.y; bz += .24 + a.z; bx += .17 * Math.sin(th / 2) ** 2; }
+    if (T) { by += .02 * w + (T.grab ? .1 * g : 0); if (T.shuv || T.shifty) qb.multiply(qa.setFromAxisAngle(Y, T.shifty ? -1.35 * Math.sin(u * Math.PI) : T.shuv * TAU * (s + m))); if (T.flip) qb.multiply(qa.setFromAxisAngle(Z, (T.flip * s + Math.sign(T.flip) * m) * way * TAU));
+      if (T.wrap) { const th = TAU * (s + m), r = .11; qb.setFromAxisAngle(X, th); a.set(0, -r, -.24).applyQuaternion(qb); by += r + a.y; bz += .24 + a.z; bx += .17 * Math.sin(th / 2) ** 2; }
       if (T.nose) qb.multiply(qa.setFromAxisAngle(X, T.nose * g)); if (T.method) { qb.multiply(qa.setFromAxisAngle(Z, -1.05 * g)); bx -= .34 * g; by += .2 * g; } }
     qb.premultiply(qa.setFromAxisAngle(X, pop * .55)).premultiply(qa.setFromAxisAngle(Y, -sl * 1.35)); const mid = T && T.flip ? .085 : 0; a.set(0, -mid, 0).applyQuaternion(qb); put(R.bp, bx + a.x, by + mid + a.y, bz + a.z); R.bq.copy(F.q).multiply(qb); R.bs = 1;
     // hips: how low, how far back, which way they face
@@ -80,7 +96,7 @@ export function createRide(scene) {
     const on = DECK + .087, t0 = mix(-1.1, -.15, face), t1 = -1.52; deck(f0, -.03 * (1 - face), on, -.2, t0); deck(f1, -.03, on, .235, t1);
     if (S.pushing && p < 1 && !air) { let x = .205, y = .09, z = -.29, gr = 1, pi = 0; if (p < 0) { const v = ease(1 + p / .3); gr = v; y += .12 * Math.sin(v * Math.PI); x += .05 * Math.sin(v * Math.PI); pi = .1 * v; } else if (p < .4) { const v = p / .4; z = mix(-.29, .3, v); y += .085 * v ** 3; pi = mix(.12, -.62, v * v); } else { const v = (p - .4) / .6; if (S.pushEnd) gr = 1 - ease(clamp((v - .15) / .8, 0, 1)); z = mix(.3, -.29, ease(v)) + .22 * Math.sin(v * Math.PI) * (1 - v); y += .085 * (1 - v) ** 2 + .19 * Math.sin(v * Math.PI); pi = mix(-.62, .12, ease(v)) - .3 * Math.sin(v * Math.PI) * (1 - v); } loose(f1, x, y, z, mix(t1, -.12, gr), pi, gr); if (p < 0 || p >= .4) f1.p.y += .06 * Math.sin(gr * Math.PI); }
     if (T) { const spinny = T.flip || T.shuv || T.wrap; if (spinny) { const kx = T.flip ? -Math.sign(T.flip) * .15 : .02, fr_ = T.wrap ? [.02, on + .34, -.36] : [kx - .03, on + .235, -.29], ba = T.wrap ? [-.03, on + .03, .24] : [-.03, on + .22, .25]; const m = ramp(u, .02, .16) * (1 - ramp(u, .82, .97)); loose(f0, ...fr_, -.9, .15, m); loose(f1, ...ba, -1.45, 0, T.wrap ? m : m); }
-      if (T.feet === 'north') loose(f0, .0, on + .16, -.62, -.5, .25, w); if (T.feet === 'walk') { const st = Math.sin(clamp((u - .2) / .55, 0, 1) * TAU) * .32; loose(f0, .06, .3, -.12 - st, -.4, -.2, g); loose(f1, .06, .3, .16 + st, -.9, -.2, g); } }
+      if (T.feet === 'north') loose(f0, .0, on + .16, -.62, -.5, .25, w); if (T.feet === 'walk') { const st = Math.sin((clamp((u - .2) / .55, 0, 1) + m) * TAU) * .32; loose(f0, .06, .3, -.12 - st, -.4, -.2, g); loose(f1, .06, .3, .16 + st, -.9, -.2, g); } }
     f0.pole.set(.75, .25, mix(-.45, -.8, face) - g * .15).applyQuaternion(F.q); f1.pole.set(mix(.85, .2, face), .25, mix(.35, -.9, face) + g * .15).applyQuaternion(F.q);
     // hands: only a grab holds on to anything
     for (const h of R.hand) h.w = 0; if (g > 0) { const [side, x, z] = T.grab, h = R.hand[side === 'L' ? 0 : 1]; h.w = g; h.p.set(x, DECK - .02, z).applyQuaternion(R.bq).add(R.bp); h.pole.set(side === 'L' ? -.2 : .5, .35, side === 'L' ? -.8 : .8).applyQuaternion(F.q); h.free = true; }

@@ -133,3 +133,15 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
 - **Reset character** (menu, on every tab): for when someone is stuck. Straight back to the start on the '86 Field, from anywhere, indoors included, without a fade that could wait
   for something. `player.go()` also clears broken numbers and puts the body back to standing. A bike you were on stays where you were.
 - **Known:** a tap on the round map right after flicking it does nothing (Chrome sends no click). In Voorhees the camera can end up inside a bookcase. Not yet tried on a real phone.
+
+## Round 11: fixed camera distance, a faster board, held tricks
+
+- **Asked for:** no zooming in or out, a fixed distance "similar to fortnite"; every push on the board should keep adding speed, with a higher top speed, hills still counting; and after a
+  charged jump, holding Space should extend the trick ("instead of spinning 360 degrees they could accomplish a 720").
+- **Camera** (`FAR` in `src/player.js`): 5 m on foot, 6 on the board and bike, 6.5 swinging, 7.5 gliding. Neither the wheel nor the speed changes it. It still comes closer when a wall is
+  in the way. Speed shows as a slightly wider view, which "Speed effects" turns off.
+- **Board** (`roll()`): each push in a row is stronger than the last. About 23 m/s on the flat (it was 13) after some 15 pushes, 17 up College Avenue, 32 at the very most downhill. Rolling
+  down a hill no longer slows you when you let go.
+- **Held tricks** (`stretch()` in `src/ride.js`, used by the board and by flips on foot): the middle of a trick repeats while Space is held and there is air left to land it, so it always
+  finishes in time. A full charged ollie gives a 720 or a triple kickflip, a higher drop more. Grabs are held longer instead. `title()` names the result.
+- A second jump never cuts a rise short: it used to slow a charged jump down.
