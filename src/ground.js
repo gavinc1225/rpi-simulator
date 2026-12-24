@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { PAL, LIGHT, FOG, OUT, SRGB, U, mat } from './look.js';
 import { toPts, rng } from './geom.js';
 import { AREA, prepFields, paintFields } from './fields.js';
+import { prepSports, paintSports } from './sports.js';
+import { area as FOUNTAIN } from './fountain.js';
 import { tidy, roadField } from './roads.js';
 
 const floatTex = (h, nx, nz) => { const t = new THREE.DataTexture(h, nx, nz, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
@@ -33,7 +35,7 @@ const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFi
 const mkCanvas = (w, h, o) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', o)]; };
 const hexA = (h, a) => { const c = parseInt(h.slice(1), 16); return `rgba(${c >> 16},${(c >> 8) & 255},${c & 255},${a})`; };
 export function paintGround(world, H, renderer, size) {
-  const { core, patch, outer } = H; prepFields(world);
+  const { core, patch, outer } = H; prepFields(world); prepSports(world); world.a.push(FOUNTAIN);
   const poly = (c, rs, x, z) => { c.beginPath(); for (const q of rs) { q.forEach((p, i) => i ? c.lineTo(x(p[0]), z(p[1])) : c.moveTo(x(p[0]), z(p[1]))); c.closePath(); } c.fill('evenodd'); };
   const line = (c, pts, w, x, z) => { c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(x(p[0]), z(p[1])) : c.moveTo(x(p[0]), z(p[1]))); c.stroke(); };
   const areas = world.a.map(a => ({ k: a.k, n: a.n, r: a.r.map(q => toPts(q)) })), paths = world.p.map(p => ({ ...p, pts: toPts(p.p) })), blds = world.b.map(b => b.r.map(q => toPts(q)));
@@ -52,7 +54,7 @@ export function paintGround(world, H, renderer, size) {
     if (fine) { g.save(); g.beginPath(); const f = areas.find(a => /86 Field/.test(a.n || '')); if (f) { f.r[0].forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Z(p[1]))); g.clip(); g.fillStyle = 'rgba(170,205,110,.22)'; for (let x = -120; x < 140; x += 9) g.fillRect(X(x), 0, 4.5 * s, cv.height); } g.restore(); }   // mown stripes
     for (let i = 0; i < world.t.length; i += 3) { const wx = world.t[i] / 10, wz = world.t[i + 1] / 10; if (!near(wx, wz, 12)) continue; const x = X(wx), z = Z(wz), h = world.t[i + 2] / 10, R = h * .36 * s; soft(x, z, R * 1.2, 'rgba(120,70,30,0.20)'); const n = fine ? 34 : 14; for (let k = 0; k < n; k++) { const a = r() * 6.28, q = Math.sqrt(r()) * R * 1.15, l = fine ? .16 + r() * .22 : .4 + r() * .4; g.fillStyle = PAL.leaves[r() * 6 | 0]; g.globalAlpha = .55; g.fillRect(x + Math.cos(a) * q, z + Math.sin(a) * q, Math.max(1, l * s), Math.max(1, l * s)); } g.globalAlpha = 1; }
     if (fine) { g.lineJoin = 'round'; g.strokeStyle = 'rgba(92,66,50,.55)'; blds.forEach((q, i) => { if (world.b[i].n) for (const k of q) Ln([...k, k[0]], 3.4); }); }   // mulch beds along the walls
-    if (near(AREA.x0 + AREA.W / 2, AREA.z0 + AREA.D / 2, 100)) paintFields(g, s, X, Z);
+    if (near(AREA.x0 + AREA.W / 2, AREA.z0 + AREA.D / 2, 100)) paintFields(g, s, X, Z); if (near(340, 350, 160)) paintSports(g, s, X, Z);
     g.fillStyle = PAL.paving; for (const a of areas) if (a.k === 'paving') P(a.r); g.fillStyle = PAL.water; for (const a of areas) if (a.k === 'water') P(a.r);
     g.fillStyle = ASPHALT; for (const a of areas) if (a.k === 'parking') P(a.r);
     g.lineCap = g.lineJoin = 'round';

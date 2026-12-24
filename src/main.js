@@ -21,6 +21,8 @@ import { createTouch } from './touch.js';
 import { buildCollider } from './collide.js';
 import { createUi } from './ui.js';
 import { MASTS, PLACES } from './fields.js';
+import { createSports, PLACES as SPORTS } from './sports.js';
+import { createWater, PLACE as FOUNTAIN } from './fountain.js';
 import { buildVCC } from './interior.js';
 import { buildGym } from './gym.js';
 import { buildRink } from './rink.js';
@@ -53,7 +55,7 @@ async function main() {
   await stage('Setting out stairs and lamps'); const props = buildProps(world, H, G, B, B.records); outdoors.add(props.group, props.thin.group);
   await stage('Letting everyone out of class'); const sky = buildSky(); outdoors.add(sky);
   const isInside = (x, z) => B.grid.at(x, z).some(s => inside(s.rings, x, z)), graph = pathGraph(G.paths), folk = students(graph, H, build.students, { x: 0, z: 40 }), zoo = animals(world, H, G, plants.trees, isInside, build); const cars = buildCars(world, H, G.paths, small); const racks = createRacks(H); outdoors.add(folk.mesh, zoo.group, cars.group, racks.group);
-  const marks = createMarks(world, H, G.paths, small); outdoors.add(marks.group);
+  const marks = createMarks(world, H, G.paths, small); outdoors.add(marks.group); const sports = createSports(H, renderer, small); outdoors.add(sports.group); const water = createWater(); outdoors.add(water.mesh);
   await stage('Making everything solid');
   const posts = [...props.posts, ...MASTS.map(m => ({ ...m, y0: H.at(m.x, m.z), y1: H.at(m.x, m.z) + m.h })), ...plants.trees.filter(t => H.inCore(t.x, t.z)).map(t => ({ x: t.x, z: t.z, r: Math.max(.14, t.h * .017), y0: t.y, y1: t.y + t.h * .6 }))], solidGeo = [...B.group.children.filter(m => !m.userData.far && !m.userData.soft).map(m => m.geometry), B.town.barrier]; if (props.walls) solidGeo.push(props.walls); solidGeo.push(...props.panes);
   const col = buildCollider(H, solidGeo, posts, B), player = createPlayer({ camera, H, blds: B, trees: plants.trees, scene, col, masts: posts.filter(p => p.mast) }), S = player.state, rooms = [[buildVCC, 'w104737317', 'Voorhees Computing Center'], [buildGym, 'w104737222', 'Mueller Center'], [() => buildRink(small), 'w105212624', 'Houston Field House']].map(([make, id, name]) => { let r = null; return { name, door: B.records.find(b => b.id === id)?.door, get r() { if (!r) { r = make(); scene.add(r.group); if (name === 'Houston Field House') r.onGoal = () => pass.goal(); } return r; } }; }).filter(q => q.door);   // a room is built the first time someone walks in, behind the fade
@@ -116,7 +118,7 @@ async function main() {
     const f = S.web && !S.space && S.mode !== 'bike' && S.mode !== 'board' ? (S.target ? 'on lock' : 'on') : ''; if (f !== onWas) { onWas = f; view.aim(f); } if (S.tricks !== trickN) { trickN = S.tricks; $('trick').textContent = S.trick; $('trick').classList.add('on'); trickT = performance.now() + 1300; } else if (trickT && performance.now() > trickT) { trickT = 0; $('trick').classList.remove('on'); } const c = S.charge > .06; $('power').classList.toggle('on', c); if (c) $('power').firstChild.style.transform = `scaleX(${S.charge.toFixed(2)})`; };
   const travel = (x, z) => { for (let k = 0, a = 0; k < 400; k++, a += .7) { const X = x + Math.cos(a) * k * .4, Z = z + Math.sin(a) * k * .4; if (player.free(X, Z) && G.maskAt(X, Z, 1) < 90) { player.go(X, Z); break; } } };
   spot = createSpot({ world, B, H, col, camera, player, clock, toast, store, where: () => outPos }); spot.show(opt.spot === 'on'); $('spotall').onclick = () => spot.copyAll(); $('spotclear').onclick = () => spot.clear();
-  map = createMap({ H, G, B, world, land, plants, props, signs, scene, outdoors, renderer, camera, player, small, touch, places: PLACES, where: () => S.space ? outPos : player.pos, open: () => ui.show('big'),
+  map = createMap({ H, G, B, world, land, plants, props, signs, scene, outdoors, renderer, camera, player, small, touch, places: [...PLACES, ...SPORTS, FOUNTAIN], where: () => S.space ? outPos : player.pos, open: () => ui.show('big'),
     travel: (x, z) => { ui.hide(); if (titleOn) play(); fade(() => { if (S.space) outside(); travel(x, z); }); } });
 
   pass = createPassport({ store, S, player, H, G, clock, map, vccRec, touch, toast, ui: () => ui, look: () => ui.look, inRink: () => !!S.space && room?.name === 'Houston Field House' }); { const w = B.records.find(b => b.id === 'w81798265'); if (w) pass.setBox('winslow', w.box); }
@@ -130,7 +132,7 @@ async function main() {
   function frame(dt) {
     time += dt; U.uTime.value = time; clock.update(dt); if (ui.open === 'char') portrait(dt); else if (!titleOn && !ui.open && !busy) { player.update(dt); pass.update(); } if (dbg.freeCam) { camera.position.set(...dbg.freeCam.pos); camera.up.set(0, 1, 0); camera.lookAt(...dbg.freeCam.at); camera.fov = dbg.freeCam.fov || 55; camera.updateProjectionMatrix(); }
     const away = dbg.freeCam; U.uPlayer.value.copy(away ? camera.position : player.pos); renderer.info.reset();
-    if (!S.space) { const P = away ? camera.position : player.pos; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); aim(camera); const q = Q[level]; folk.update(dt, P, q.people); cars.update(dt, P, q.cars, q.detail, away ? null : player.pos, folk.list); marks.update(camera); zoo.update(dt, P, time); racks.update(q.detail * 3 + 40, player.pos); props.thin.update(q.props); B.town.update(camera.position, (small ? 210 : 330) * (level === 'lite' ? .6 : 1)); land.update(camera, q.near); plants.update(camera, level, Math.min(q.nearTrees, build.nearTrees), q.light); if (fN++ % Q[level].every === 0) shadowPass(Q[level]); } else U.uShadowOn.value = 0;
+    if (!S.space) { const P = away ? camera.position : player.pos; camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); aim(camera); const q = Q[level]; folk.update(dt, P, q.people); cars.update(dt, P, q.cars, q.detail, away ? null : player.pos, folk.list); marks.update(camera); sports.update(); water.update(); zoo.update(dt, P, time); racks.update(q.detail * 3 + 40, player.pos); props.thin.update(q.props); B.town.update(camera.position, (small ? 210 : 330) * (level === 'lite' ? .6 : 1)); land.update(camera, q.near); plants.update(camera, level, Math.min(q.nearTrees, build.nearTrees), q.light); if (fN++ % Q[level].every === 0) shadowPass(Q[level]); } else U.uShadowOn.value = 0;
     renderer.render(scene, camera); map.update(dt, !titleOn); view.update(dt); if (!titleOn) { spot.update(dt); place(performance.now()); prompts(); hud(); }
   }
   await stage('Waiting for the light'); await renderer.compileAsync(scene, camera).catch(() => {}); player.update(.016); frame(.016); clearTimeout(slow);

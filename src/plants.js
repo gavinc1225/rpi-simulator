@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PAL, LIGHT, FOG, OUT, SRGB, U, mat } from './look.js';
 import { rng, inside } from './geom.js';
 import { HGT } from './ground.js';
+import { BUSHES } from './fountain.js';
 const rgb = h => { const c = parseInt(h.slice(1), 16); return [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; };
 
 function leafTexture() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = rng(9); for (let i = 0; i < 74; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 46, x = 64 + Math.cos(a) * q, y = 64 + Math.sin(a) * q, v = 175 + r() * 80 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.beginPath(); g.ellipse(0, 0, 8 + r() * 7, 4.5 + r() * 4, 0, 0, 7); g.fill(); g.restore(); }
@@ -26,7 +27,7 @@ const TREE_V = `attribute vec4 iP; attribute vec4 iC; attribute vec2 aK; varying
 export function buildPlants(world, H, G, blds, quality) {
   const r = rng(11), trees = [], cols = PAL.leaves.map(rgb), con = rgb(PAL.conifer), grove = (x, z) => { const s = Math.sin(x * .021 + 1.3) + Math.sin(z * .027 + .4) + Math.sin((x + z) * .013); return ((s + 3) / 6 * cols.length + r() * 2.6) % cols.length | 0; };
   const add = (x, y, z, h, k, c) => { const j = .88 + r() * .24; trees.push({ x, y, z, h, k, c: [c[0] * j, c[1] * j * (.95 + r() * .1), c[2] * j], s: r() }); };
-  const GONE = [[189.1, 108.8]];   // mapped trees that are not there: this one grew up through the footbridge over 15th Street. Taken out after its random numbers are drawn, so no other tree changes
+  const GONE = [[189.1, 108.8], [286.5, 302.5]];   // mapped trees that are not there: this one grew up through the footbridge over 15th Street. Taken out after its random numbers are drawn, so no other tree changes
   for (let i = 0; i < world.t.length; i += 3) { const x = world.t[i] / 10, z = world.t[i + 1] / 10, h = Math.max(4.5, world.t[i + 2] / 10); add(x, H.at(x, z), z, h, r() < .1 ? 1 : 0, null || cols[grove(x, z)]); if (trees.at(-1).k) trees.at(-1).c = con; if (GONE.some(q => Math.hypot(q[0] - x, q[1] - z) < .2)) trees.pop(); }
   const real = trees.length; // far hills: scattered, denser on slopes, never in the river or on Troy's rooftops
   const isRiver = (x, z) => H.outer.at(x, z) < H.riverY + 1.5, n = quality.farTrees; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 650 + r() ** .7 * 2600, x = 350 + Math.cos(a) * d * 1.05, z = -100 + Math.sin(a) * d; if (H.inCore(x, z) || isRiver(x, z) || Math.abs(x - H.outer.x0 - H.outer.W / 2) > 3500 || Math.abs(z) > 2700) continue; if (x < -1240 && x > -1700 && r() < .8) continue; add(x, H.at(x, z) - 1, z, 13 + r() * 10, r() < .12 ? 1 : 0, cols[grove(x, z)]); }
@@ -47,6 +48,7 @@ export function buildPlants(world, H, G, blds, quality) {
   const bush = (() => { const g = treeGeo(26, 0, .2, 8), p = g.attributes.position, k = g.attributes.aK; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.7, k.getX(i) ? (p.getY(i) - .3) * 1.15 : -.2, p.getZ(i) * 1.7); return make(g, 900, true); })();
   const dots = make(treeGeo(6, 0, .3, 12), trees.length, false);
   const SC = ['#6f9a4a', '#5f8c46', '#86a24a', '#b8553a', '#7d9c4e'].map(rgb), shrubs = shr.map(s => ({ x: s[0], y: s[1], z: s[2], h: s[3] * 1.5, c: SC[r() * 5 | 0], s: r() }));
+  for (const [x, z, h, c] of BUSHES) shrubs.push({ x, y: H.at(x, z), z, h, c: rgb(c), s: .5 });   // round the fountain, after the others so none of them changes
   let lx = 1e9, lz = 1e9; const dir = new THREE.Vector3(); let ldx = 0, ldz = 0;
   let lv = '', lf = 0; const update = (cam, level = '', R = quality.nearTrees, light = 1e9) => { cam.getWorldDirection(dir); const p = cam.position; if ((p.x - lx) ** 2 + (p.z - lz) ** 2 < 100 && dir.x * ldx + dir.z * ldz > .94 * Math.hypot(dir.x, dir.z) && lv === level && Math.abs(cam.fov - lf) < 4) return; lv = level; lf = cam.fov; lx = p.x; lz = p.z; const L = Math.hypot(dir.x, dir.z) || 1; ldx = dir.x / L; ldz = dir.z / L; const steep = Math.abs(dir.y) > .6, half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), cone = Math.cos(Math.min(1.65, half + .42)), l2 = light * light;
     for (const t of tiers) t.n = 0; for (const t of trees) { const dx = t.x - p.x, dz = t.z - p.z, d = dx * dx + dz * dz; if (d < R * R) hi[t.k].put(t); else if (steep || d < 1600 || dx * ldx + dz * ldz > cone * Math.sqrt(d)) (d > l2 && !t.k ? dots : lo[t.k]).put(t); } for (const s of shrubs) if ((s.x - p.x) ** 2 + (s.z - p.z) ** 2 < 130 * 130) bush.put(s); for (const t of tiers) t.end(); };

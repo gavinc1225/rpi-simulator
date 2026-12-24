@@ -8,6 +8,9 @@ import { styleOf } from './styles.js';
 import { LANDMARKS } from './landmarks.js';
 import { CAMPUS, STRUCTURES } from './campus.js';
 import { ATHLETICS, GROUNDS } from './fields.js';
+import { softball } from './softball.js';
+import { courts } from './courts.js';
+import { fountain } from './fountain.js';
 import { packX, PAT } from './kit.js';
 import { houses } from './houses.js';
 
@@ -81,7 +84,7 @@ export function buildBuildings(world, H) {
       const q = rect(p), y = base + p[6], big = p[4] * p[5] > 90, S = big ? st : { ...st, win: 5 }; for (let i = 0; i < 4; i++) B.wall(q[i], q[(i + 1) % 4], top - .2, y + .5, base, S); cap(B, [q], y + .5, roof); solid([q], top - .5, y + .5);
     }
   }
-  const near = (x, z) => ({ B: chunk(x, z), R: Rl, THREE, hex, cap, rect, inset, outward, obb, hipRoof, solid, extras, H, area, norm }); STRUCTURES(near); GROUNDS(near); KEEPSAKES(near);
+  const near = (x, z) => ({ B: chunk(x, z), R: Rl, THREE, hex, cap, rect, inset, outward, obb, hipRoof, solid, extras, H, area, norm }); STRUCTURES(near); GROUNDS(near); softball(near); courts(near); fountain(near); KEEPSAKES(near);
   const m = facadeMaterial(), group = new THREE.Group(); { const q = Rl.mesh(m); q.frustumCulled = false; group.add(q); } let tris = 0; for (const B of chunks.values()) { const q = B.mesh(m); tris += B.P.length / 9; q.userData.cast = true; group.add(q); }
   const parts_ = town.finish(group);
   // Troy beyond the campus: plain boxes with soft roofs, one draw call
@@ -105,13 +108,14 @@ function facadeMaterial() {
           float f = fwidth(u) + fwidth(v), px = abs(fract(u / vS.x + .5) - .5) * vS.x, c = max(1. - smoothstep(.035, .035 + f, px), 1. - smoothstep(.03, .03 + f, abs(v - top + .03)));
           if (vS.y < .5) c = max(c, 1. - smoothstep(.022, .022 + f, abs(v - top * .52)));
           else if (vS.y < 1.5) c = max(max(c, 1. - smoothstep(.022, .022 + f, abs(v - .12))), mix(1. - smoothstep(.012, .02, abs(fract(u / .13) - .5) * .13), .17, smoothstep(.02, .07, f)));
-          else c = max(max(c, 1. - smoothstep(.02, .02 + f, abs(fract(v / .8) - .5) * .8)), .16);
+          else if (vS.y < 2.5) c = max(max(c, 1. - smoothstep(.02, .02 + f, abs(fract(v / .8) - .5) * .8)), .16);
+          else { vec2 w = abs(fract(vec2(u + v, u - v) / .085) - .5) * .085; c = max(max(c, 1. - smoothstep(.02, .02 + f, abs(v - .06))), mix(1. - smoothstep(.003, .006, min(w.x, w.y)), .15, smoothstep(.006, .03, f))); }   // chain link: diamonds close to, a faint veil further off
           if (c < fract(52.9829 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) + .02) discard; kind = 0.; }
         float lx = dot(vW.xz, normalize(vec2(n.z, -n.x) + 1e-5));
         if (n.y > .5 && pat > 7.5 && pat < 8.5) { vec2 b = mat2(.75, -.66, .66, .75) * vW.xz / vec2(.24, .12); float r = floor(b.y); b.x += .5 * mod(r, 2.); float d = 1. - smoothstep(.12, .5, max(fwidth(b.x), fwidth(b.y))); vec2 e = abs(fract(b) - .5); float id = textureLod(uNoise, vec2(floor(b.x) * .0173 + r * .0071, r * .0239), 0.).a; col = mix(col, mix(col * vec3(.84, .70, .66), col * vec3(1.12, 1.08, .98), id), d * .75); col = mix(col, vec3(.36, .29, .23), max(smoothstep(.455, .485, e.x), smoothstep(.41, .47, e.y)) * .32 * d); }
         if (abs(n.y) < .5) {
           if (pat < .5 || pat > 1.5 && pat < 2.5) { vec2 b = vec2(lx / .25, vW.y / .088); float r = floor(b.y); b.x += .5 * mod(r, 2.); float d = 1. - smoothstep(.10, .42, fwidth(b.y)); vec2 e = abs(fract(b) - .5); float id = textureLod(uNoise, vec2(floor(b.x) * .0173 + r * .0071, r * .0239), 0.).a, mo = max(smoothstep(.44, .48, e.x), smoothstep(.36, .46, e.y)); col *= mix(1., .84 + .30 * id, d * .8); col = mix(col, vec3(.55, .47, .40), mo * .34 * d); }
-          if (pat > .5 && pat < 1.5) { float row = floor(vW.y / .46), px = lx / .86 + textureLod(uNoise, vec2(row * .37, .5), 0.).a; vec4 id = textureLod(uNoise, vec2(floor(px) * .137 + row * .0713, row * .193 + .01), 0.); float fs = max(fwidth(px), fwidth(vW.y / .46)); vec2 e = abs(vec2(fract(px), fract(vW.y / .46)) - .5); float j = smoothstep(.40, .47, max(e.x, e.y)) * (1. - smoothstep(.1, .5, fs)); col *= mix(.80 + .38 * id.a, 1., smoothstep(.25, .9, fs)); col = mix(col, col * vec3(1.16, .97, .80), step(.66, id.b) * .8); col = mix(col, col * vec3(.84, .93, 1.06), step(id.b, .34) * .8); col = mix(col, vec3(.62, .57, .48), j * .3); }
+          if (pat > .5 && pat < 1.5 || pat > 8.5 && pat < 9.5) { vec2 sz = pat > 8. ? vec2(.40, .15) : vec2(.86, .46); float row = floor(vW.y / sz.y), px = lx / sz.x + textureLod(uNoise, vec2(row * .37, .5), 0.).a; vec4 id = textureLod(uNoise, vec2(floor(px) * .137 + row * .0713, row * .193 + .01), 0.); float fs = max(fwidth(px), fwidth(vW.y / sz.y)); vec2 e = abs(vec2(fract(px), fract(vW.y / sz.y)) - .5); float j = smoothstep(.40, .47, max(e.x, e.y)) * (1. - smoothstep(.1, .5, fs)); col *= mix(.80 + .38 * id.a, 1., smoothstep(.25, .9, fs)); col = mix(col, col * vec3(1.16, .97, .80), step(.66, id.b) * .8); col = mix(col, col * vec3(.84, .93, 1.06), step(id.b, .34) * .8); col = mix(col, vec3(.62, .57, .48), j * .3); }
           else if (pat > 1.5 && pat < 2.5) { float q = vW.y / .46, f = fwidth(q); col *= 1. - .34 * mix(1. - smoothstep(.07, .07 + f, abs(fract(q) - .5)), .16, smoothstep(.2, .8, f)); }
           else if (pat > 2.5 && pat < 3.5) { col *= .93 + .12 * texture2D(uNoise, vec2(lx * .55, vW.y * .03)).b; float q = vW.y / 1.22, f = fwidth(q); col *= 1. - .16 * (1. - smoothstep(.012, .012 + f, abs(fract(q) - .5))) * (1. - smoothstep(.05, .3, f)); }
           else if (pat > 3.5 && pat < 4.5) { vec2 q = vec2(lx / 1.6, vW.y / 1.25), f = fwidth(q), e = 1. - smoothstep(vec2(.012), .012 + f, abs(fract(q) - .5)); col *= 1. - .18 * max(e.x, e.y) * (1. - smoothstep(.05, .3, max(f.x, f.y))); }
