@@ -21,6 +21,7 @@ Live at https://rpi-simulator.vercel.app. Vercel publishes every push to `main` 
 
 ## Credits and licences
 
+- Walking and running: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, funded by NSF EIA-0196217), turned into `src/gait.js` by `tools/build_gait.py`.
 - Stamp photos: Wikimedia Commons, credited one by one in `img/stamps/CREDITS.md` and beside each photo in the game.
 - History notes on the title screen: [RPI Archives](https://archives.rpi.edu/institute-history) and its [timeline](https://archives.rpi.edu/institute-history/timeline-rpi-history) (1824, 1835, 1850, 1893, 1907), [Greene Building](https://archives.rpi.edu/institute-history/building-histories/greene-building) (1931), [Wikipedia on RPI](https://en.wikipedia.org/wiki/Rensselaer_Polytechnic_Institute) ("oldest technological university in the English-speaking world", first civil engineering degrees in the US), [Washington Roebling](https://en.wikipedia.org/wiki/Washington_Roebling) (1883), [RPI News](https://news.rpi.edu/2024/04/05/rensselaer-polytechnic-institute-and-ibm-unveil-worlds-first-ibm-quantum-system-one) (2024). Sizes of the [bridge](https://en.wikipedia.org/wiki/Brooklyn_Bridge) and the [wheel](https://www.guinnessworldrecords.com/world-records/first-ferris-wheel/).
 - Lettering: Routed Gothic by Darren Embry (SIL OFL, `vendor/drafting-LICENSE.md`), cut down to the letters used and renamed "GH Drafting" as its licence asks.
