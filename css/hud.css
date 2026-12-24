@@ -13,3 +13,15 @@
 @media (max-height: 480px) { #clock { top: calc(5px + var(--t)); } #place { top: calc(12px + var(--t)); font-size: 20px; } }
 /* position readout, for reporting what looks wrong (src/spot.js) */
 #spot { position: absolute; left: calc(20px + var(--l)); top: calc(128px + var(--t)); margin: 0; font: 500 14px/1.45 "Alegreya Sans", sans-serif; font-variant-numeric: lining-nums tabular-nums; white-space: pre-wrap; max-width: 260px; padding: 8px 12px; border-radius: 6px; background: var(--panel); color: var(--ink); }
+/* phones: one thin row at the top (clock, Menu, Passport, round map), what is said about the place below it on the left, and the middle of the view left clear. The map's size is in css/map.css, the task line and a new stamp in css/passport.css */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 700px), (pointer: coarse) and (max-height: 480px) {
+  #clock { left: calc(6px + var(--l)); top: calc(4px + var(--t)); min-height: 40px; padding: 0 8px; opacity: .85; } #clock b { font-size: 17px; } #clock i { font-size: 11.5px; margin-left: 3px; } #clock span { display: none; }
+  #tools { top: calc(4px + var(--t)); right: calc(90px + var(--r)); gap: 0; } #tools button, #tools button:hover { min-height: 40px; padding: 0 8px; background: none; font-size: 13.5px; opacity: .85; text-shadow: 0 0 4px rgb(10 10 14 / .6), 0 1px 2px rgb(10 10 14 / .6), 0 1px 12px rgb(10 10 14 / .5); }
+  #here { display: none; } #place { left: calc(14px + var(--l)); right: calc(100px + var(--r)); top: calc(46px + var(--t)); padding: 0; text-align: left; font-size: 17px; } #hud:has(#task:not([hidden])) #place { top: calc(76px + var(--t)); }
+  #fps { left: calc(14px + var(--l)); top: calc(122px + var(--t)); font-size: 12px; } #spot { left: calc(14px + var(--l)); top: calc(144px + var(--t)); font-size: 12px; }
+  #prompt, #toast { width: max-content; font-size: 14px; } #toast { max-width: min(270px, 84vw); font-size: 13.5px; } #power { width: 84px; margin-left: -42px; } #trick { font-size: 17px; }
+  #credit { font-size: 10px; line-height: 14px; bottom: var(--b); opacity: .55; pointer-events: none; } #credit a { display: inline-block; padding: 9px 3px 5px; margin: 0 -3px; pointer-events: auto; }
+}
+/* upright, prompts sit just above the round buttons in the corner; sideways there is room beside them. A toast takes the prompt's place when there is none, so it stays off the character */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 700px) { #power { bottom: calc(136px + var(--b)); } #prompt, #toast { bottom: calc(146px + var(--b)); } #prompt:not([hidden]) ~ #toast { bottom: calc(186px + var(--b)); } #credit { left: calc(12px + var(--l)); right: auto; } }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 480px) { #power { bottom: calc(30px + var(--b)); } #prompt, #toast { bottom: calc(38px + var(--b)); } #prompt:not([hidden]) ~ #toast { bottom: calc(78px + var(--b)); } #credit { left: 50%; right: auto; transform: translateX(-50%); } }
