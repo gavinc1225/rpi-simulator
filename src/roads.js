@@ -90,7 +90,7 @@ export function roadField(paths, areas, special, core) {
     box(a[0], a[1], b[0], b[1], 2.6, (x, z, k) => { const t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L)) : 0, ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, q = ex * ex + ez * ez; if (q >= 6.8) return; const m = Math.min(1.55, Math.sqrt(q)), v = enc(2 * (dx * (z - a[1]) - dz * (x - a[0]) < 0 ? -m : m)); if (Math.abs(v - 128) < Math.abs(d[k + 1] - 128)) d[k + 1] = v; }); });
   // no line through a junction (three or more arms of named streets)
   const arms = new Map(); for (const p of paths) if (named(p)) each(p.pts, (a, b) => { for (const q of [a, b]) { const k = key(q), j = arms.get(k) || { q, n: 0, w: 0 }; j.n++; j.w = Math.max(j.w, p.w); arms.set(k, j); } });
-  for (const { q, n, w } of arms.values()) if (n > 2) { const R = w / 2 + 4; box(q[0], q[1], q[0], q[1], R, (x, z, k) => { if ((x - q[0]) ** 2 + (z - q[1]) ** 2 < R * R) d[k + 1] = d[k + 1] < 128 ? 0 : 255; }); }
+  for (const { q, n, w } of arms.values()) if (n > 2) { const R = w / 2 + 7.5; box(q[0], q[1], q[0], q[1], R, (x, z, k) => { if ((x - q[0]) ** 2 + (z - q[1]) ** 2 < R * R) d[k + 1] = d[k + 1] < 128 ? 0 : 255; }); }
 
   // places painted their own way keep their painting: no path or sidewalk concrete over them
   const fill = (rings, f) => { const zs = rings[0].map(q => q[1]); for (let j = Math.max(0, Math.ceil(Math.min(...zs) - z0 - .5)), j1 = Math.min(D - 1, Math.floor(Math.max(...zs) - z0 - .5)); j <= j1; j++) { const z = z0 + j + .5, xs = [];

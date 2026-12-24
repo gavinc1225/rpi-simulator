@@ -35,20 +35,13 @@ function lay(world, H, paths) {
   const once = (grid, x, z, a, r) => { if (grid.at(x, z).some(o => Math.hypot(o[0] - x, o[1] - z) < r && Math.abs(Math.sin(o[2] - a)) < .15)) return false; grid.add([x, z, a], x - r, z - r, x + r, z + r); return true; };
 
   // ---- parking bays
-  const B = world.c || [], lots = new Grid(8), sides = new Grid(4), joints = new Grid(4), ts = new Grid(4), bays = [], tees = [];
+  const B = world.c || [], lots = new Grid(8), sides = new Grid(4), joints = new Grid(4), bays = [];
   for (let i = 0; i < B.length; i += 4) {
     const x = B[i] / 10, z = B[i + 1] / 10, a = B[i + 2] * D2R, ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
     if (B[i + 3] < 2) {
       if ([-2, 0, 2].some(t => roadWithin(x + ux * t, z + uz * t, () => 1.2))) continue;
       for (const t of [-1.325, 1.325]) { const X = x + vx * t, Z = z + vz * t; if (once(sides, X, Z, a, .6)) put(X, Z, a, 5, .1); }
       const bay = { x, z, a, ux, uz }; bays.push(bay); lots.add(bay, x - 6, z - 6, x + 6, z + 6);
-    } else {   // at the curb: a small T at each end, on the side of the traffic
-      let best = 1e9, side = 0; for (const s of streets.at(x, z)) { const c = closest(x, z, s.a, s.b); if (c[2] < best) { best = c[2]; side = Math.sign((c[0] - x) * vx + (c[1] - z) * vz); } }
-      for (const e of side ? [-2.5, 2.5] : []) {
-        const X = x + ux * e + vx * side * 1.1, Z = z + uz * e + vz * side * 1.1, o = ts.at(X, Z).find(o => Math.hypot(o.x - X, o.z - Z) < 1.7);
-        if (o) { o.x = (o.x + X) / 2; o.z = (o.z + Z) / 2; continue; }   // bays one behind the other share the mark between them
-        const t = { x: X, z: Z, a, vx: vx * side, vz: vz * side }; tees.push(t); ts.add(t, X - 2, Z - 2, X + 2, Z + 2);
-      }
     }
   }
   for (const p of bays) for (const q of lots.at(p.x, p.z)) {   // where two rows stand nose to nose, one line along the joint
@@ -69,7 +62,7 @@ function lay(world, H, paths) {
       const r = s.p; if (!r.n || r.w < 7 || !ground(r)) continue;
       const [c, d] = [s.a, s.b], bx = d[0] - c[0], bz = d[1] - c[1], M = Math.hypot(bx, bz), cr = ax * bz - az * bx; if (!M || Math.abs(cr) < .6 * L * M) continue;
       const u = ((c[0] - a[0]) * bz - (c[1] - a[1]) * bx) / cr, v = ((c[0] - a[0]) * az - (c[1] - a[1]) * ax) / cr; if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-      const x = a[0] + ax * u, z = a[1] + az * u, rx = bx / M, rz = bz / M; if (done.some(o => Math.hypot(o[0] - x, o[1] - z) < 25)) continue;
+      const x = a[0] + ax * u, z = a[1] + az * u, rx = bx / M, rz = bz / M; if (done.some(o => Math.hypot(o[0] - x, o[1] - z) < 12)) continue;
       // not in the middle of a junction, where the bars would lie across the other street
       if (streets.at(x, z).some(o => o.p.n && o.p !== r && Math.abs((o.b[0] - o.a[0]) * rz - (o.b[1] - o.a[1]) * rx) > .5 * Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) && closest(x, z, o.a, o.b)[2] < (o.p.w / 2 + 1) ** 2)) continue;
       done.push([x, z]);
@@ -84,7 +77,6 @@ function lay(world, H, paths) {
   }
   const barred = (x, z, d, list = done) => list.some(o => (o[0] - x) ** 2 + (o[1] - z) ** 2 < d * d), painted = [];   // hypot is slow over thousands of pairs
   for (const [x, z, a, len, r] of stops) if (!barred(x, z, 2.4) && nearest(x, z).d > 6 && roadWithin(x, z, () => r.w / 2)) { put(x, z, a, len, .35); painted.push([x, z]); }
-  for (const t of tees) if (!barred(t.x, t.z, 5) && !barred(t.x, t.z, 3, painted)) { put(t.x, t.z, t.a, .35, .1); put(t.x - t.vx * .25, t.z - t.vz * .25, t.a + Math.PI / 2, .5, .1); }
 
   // ---- joints across the walks, evenly spaced along the whole path however finely it is cut
   for (const p of paths) if (p.k === 'path' && ground(p)) for (let i = 0, next = 1, gone = 0; i + 1 < p.pts.length; i++) {

@@ -57,7 +57,7 @@ export function paintGround(world, H, renderer, size) {
     g.fillStyle = ASPHALT; for (const a of areas) if (a.k === 'parking') P(a.r);
     g.lineCap = g.lineJoin = 'round';
     // roads and paths are painted 1.6 px narrow: near by the shader draws their true edges, and the blur stays hidden under them
-    for (const [k, col] of [['path', CONCRETE], ['steps', PAL.steps], ['road', ASPHALT]]) { if (k === 'steps') { g.strokeStyle = '#a59c8c'; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, p.w + (fine ? .3 : .5)); } g.strokeStyle = col; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, k === 'steps' ? p.w : Math.max(1, p.w - 1.6 / s)); }
+    for (const [k, col] of [['path', CONCRETE], ['steps', PAL.steps], ['road', ASPHALT]]) { if (k === 'steps') { g.strokeStyle = '#a59c8c'; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, p.w + (fine ? .3 : .5)); } g.strokeStyle = col; for (const p of paths) if (p.k === k && !p.t && !p.e) Ln(p.pts, k === 'steps' ? p.w : p.side ? Math.max(.5, 1.6 - 1.6 / s) : Math.max(1, p.w - 1.6 / s)); }
     if (fine) { // the special surfaces
       g.fillStyle = '#b98b69'; P([BRICK]); g.fillStyle = '#cbc2b2'; P([COURTYARD]); P([FORECOURT]); g.fillStyle = '#75614d'; for (const b of BEDS) P([b]);
       for (const [k, wd, pts] of EXTRA) for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, at = (q, t) => [a[0] + ux * q - uz * t, a[1] + uz * q + ux * t], h = wd / 2;
