@@ -5,6 +5,7 @@ import { B, PARENT, BIND, CHOICES, buildBody, bodyMaterial, DEFAULT } from './ri
 import { createSway } from './hair.js';
 import { newWing, wingFrame, holdGrip } from './glider.js';
 import { stretch } from './ride.js';
+import { CLIPS, at } from './gait.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), V3 = THREE.Vector3, Q4 = THREE.Quaternion;
 const rgb = h => { const c = parseInt(h.slice(1), 16); return [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; };
 // what the body does between two swings: [axis, turns, pose, seconds]
@@ -20,36 +21,42 @@ export function createAnim(ride) {
     star() { P.fill(0); set(B.chest, .15); for (const [l, s] of [[B.legL, -1], [B.legR, 1]]) { set(l, .1, 0, s * .62); set(l + 1, -.15); set(l + 2, -.6); } for (const [a, s] of [[B.armL, -1], [B.armR, 1]]) { set(a, .1, 0, s * 1.95); set(a + 1, .1); } },
     pike() { P.fill(0); set(B.chest, -.55); for (const [l, s] of [[B.legL, -1], [B.legR, 1]]) { set(l, 1.7, 0, s * .1); set(l + 1, -.25); set(l + 2, -.6); } set(B.armL, .9, 0, -.55); set(B.foreL, .9); set(B.armR, .5, 0, .8); set(B.foreR, .9); },
   };
-  // running, walking and everything between: r 0 walk, 1 jog, 2 sprint; L metres per full cycle. ph 0: the left foot lands, .5: the right.
-  // Read off a filmed runner: the whole body tips forward, the foot lands just ahead of the hip on a bent knee, the body sinks over it and is driven on by a
-  // long push behind, the heel folds up, the knee leads through. Hips and shoulders wind against each other and the arms follow the shoulders a little late.
-  const TH = .42, SH = .41, LEG = TH + SH - .002, SOFT = .05, W3 = (r, a, b, c) => r < 1 ? mix(a, b, r) : mix(b, c, r - 1), herm = (a, b, ta, tb, t) => { const u = t * t, w = u * t; return a * (2 * w - 3 * u + 1) + ta * (w - 2 * u + t) + b * (3 * u - 2 * w) + tb * (w - u); };
+  // running, walking and everything between, from real people (gait.js): r 0 walk, 1 jog, 2 sprint; L metres per full cycle. ph 0: the left foot lands, .5: the right.
+  const TH = .42, SH = .41, LEG = TH + SH - .002, SOFT = .05, W3 = (r, a, b, c) => r < 1 ? mix(a, b, r) : mix(b, c, r - 1);
   const foot = { f: 0, y: 0, a: 0 };   // ankle ahead of the hip, ankle above the ground, pitch of the sole (+ toes up)
-  const plant = (f, a) => { const c = Math.cos(a), n = Math.sin(a), h = a < 0 ? .15 : -.09; foot.f = f + h - (h * c + .085 * n); foot.y = .085 * c - h * n; foot.a = a; };
-  const KT = [0, .27, .47, .68, .88, 1], KF = new Float32Array(6), KY = new Float32Array(6), TF = new Float32Array(6), TY = new Float32Array(6);
-  function step(p, r, L, duty, ahead) { // p 0 touches down, p = duty leaves the ground
-    const len = duty * L, strike = W3(r, .30, .10, -.02), off = W3(r, -.70, -1.0, -1.12), fold = W3(r, -.55, -1.35, -1.6), stance = t => plant(ahead - len * t, t < .5 ? strike * (1 - ease(clamp(t / .24, 0, 1))) : off * ease(clamp((t - .42) / .58, 0, 1)));
-    if (p < duty) return stance(p / duty);
-    const u = (p - duty) / (1 - duty), e1 = .02, q = (1 - duty) / duty; stance(1); KF[0] = foot.f; KY[0] = foot.y; stance(1 - e1); TF[0] = (KF[0] - foot.f) / e1 * q; TY[0] = (KY[0] - foot.y) / e1 * q; stance(0); KF[5] = foot.f; KY[5] = foot.y; stance(e1); TF[5] = (foot.f - KF[5]) / e1 * q; TY[5] = (foot.y - KY[5]) / e1 * q;
-    KF[1] = W3(r, -.33, -.44, -.44); KY[1] = W3(r, .225, .41, .50); KF[2] = W3(r, -.10, -.21, -.17); KY[2] = W3(r, .185, .40, .52); KF[3] = W3(r, .16, .08, .15); KY[3] = W3(r, .135, .275, .38); KF[4] = W3(r, .33, .28, .36); KY[4] = W3(r, .125, .145, .19);
-    for (let i = 1; i < 5; i++) { const h0 = KT[i] - KT[i - 1], h1 = KT[i + 1] - KT[i]; TF[i] = ((KF[i] - KF[i - 1]) / h0 * h1 + (KF[i + 1] - KF[i]) / h1 * h0) / (h0 + h1); TY[i] = ((KY[i] - KY[i - 1]) / h0 * h1 + (KY[i + 1] - KY[i]) / h1 * h0) / (h0 + h1); } TF[0] *= .6; TF[5] *= .8;
-    let i = 0; while (i < 4 && u > KT[i + 1]) i++; const d = KT[i + 1] - KT[i], t = (u - KT[i]) / d; foot.f = herm(KF[i], KF[i + 1], TF[i] * d, TF[i + 1] * d, t); foot.y = herm(KY[i], KY[i + 1], TY[i] * d, TY[i + 1] * d, t);
-    foot.a = u < .3 ? mix(off, fold, ease(u / .3)) : mix(fold, strike, ease(clamp((u - .3) / .6, 0, 1))); }
+  const plant = (f, a) => { const c = Math.cos(a), n = Math.sin(a), h = a < 0 ? .15 : -.09; foot.f = f + h - (h * c + .085 * n); foot.y = .085 * c - h * n; foot.a = a; };   // rolling over heel or toe, which stays put
+  let ga = CLIPS[0], gb = CLIPS[1], gt = 0;   // the two clips either side of r
+  const read = (k, ph) => mix(at(ga.curves[k], ph), at(gb.curves[k], ph), gt);
+  // phase p, with a foot down for the first `duty` of every `cycle`, as the matching moment of a clip
+  const warp = (c, p, duty, cycle = 1) => p < duty ? p / duty * c.duty : c.duty + (p - duty) / (cycle - duty) * (cycle - c.duty);
+  const leg = (k, p, duty) => mix(at(ga.curves[k], warp(ga, p, duty)), at(gb.curves[k], warp(gb, p, duty)), gt);
+  function step(p, L, duty, ahead, scale) { // p 0 touches down, p = duty leaves the ground
+    const len = duty * L, a = leg('fa', p, duty), y = leg('fh', p, duty), line = t => ahead - L * t;
+    if (p < duty) { plant(line(p), clamp(a, -1.1, .5)); const end = 1 - ease(clamp(Math.min(p, duty - p) / (.25 * duty), 0, 1)); foot.y += Math.max(0, y - foot.y) * end; return; }   // planted: it goes back exactly as fast as the body goes on
+    const u = (p - duty) / (1 - duty), cap = v => leg('ff', duty + v * (1 - duty), duty) * scale, pace = -L * (1 - duty), W = .28;
+    plant(line(duty), clamp(leg('fa', duty, duty), -1.1, .5)); const off = foot.f - cap(0); plant(line(0), clamp(leg('fa', 0, duty), -1.1, .5)); const on = foot.f - cap(1);
+    // the captured swing, bent at both ends: it leaves at ground speed and snaps back a little faster before landing (the joints follow late), so it neither skids in nor out
+    const s = clamp(u / W, 0, 1), t = clamp((u - 1 + W) / W, 0, 1), f = cap(u) + off * (1 - ease(s)) + (pace - (cap(.02) - cap(0)) / .02) * W * s * (1 - s) * (1 - s) + on * ease(t) - (2.1 * pace - (cap(1) - cap(.98)) / .02) * W * t * t * (1 - t);
+    plant(0, clamp(a, -1.1, .5)); foot.f += f; foot.y = Math.max(y, foot.y + .055 * Math.sqrt(Math.max(0, Math.sin(Math.PI * u)))) /* the toe clears the ground coming through */; foot.a = a; }
   // SOFT: the knee eases toward straight over the last 5 cm of reach, so it never snaps
-  const G = { sink: 0, sway: 0 };
+  const G = { sink: 0, sway: 0 }, hipQ = new Q4(), legQ = new Q4(), invQ = new Q4(), joint = new V3();
   function gait(ph, r, L, sl, lean = 0) { // sets the pose; G says how far the hips sit below standing height and how far they shift to the right
-    const w = k => Math.cos((ph + k) * TAU), duty = Math.min(W3(r, .61, .37, .27), W3(r, .80, .92, 1.0) / L), len = duty * L, ahead = len * W3(r, .42, .25, .235);
-    const sink = G.sink = W3(r, .024, .066, .084) + Math.cos((ph - duty * .5 - .02) * 2 * TAU) * W3(r, -.010, .021, .021), sway = G.sway = -w(-.17) * W3(r, .016, .015, .010);
-    const tilt = -(W3(r, .035, .22, .29) + lean * .5), hy = -w(.06) * W3(r, .08, .13, .16), hz = -w(-.2) * W3(r, .04, .055, .05);
-    for (const [l, o, g] of [[B.legL, 0, -1], [B.legR, .5, 1]]) { step((ph + o) % 1, r, L, duty, ahead); const f = foot.f, h = .92 - sink - foot.y - f * sl, d0 = Math.hypot(f, h), d = d0 > LEG - SOFT ? LEG - SOFT * Math.exp((LEG - SOFT - d0) / SOFT) : Math.max(.2, d0), kn = -Math.acos(clamp((d * d - TH * TH - SH * SH) / (2 * TH * SH), -1, 1)), th = Math.atan2(f, h) + Math.atan2(SH * Math.sin(-kn), TH + SH * Math.cos(kn));
-      set(l, th - tilt, -hy, -g * W3(r, .03, .062, .07) - sway * 1.2 - hz); set(l + 1, kn); set(l + 2, clamp(foot.a + Math.atan(sl) * .8 - th - kn, -1.05, .5)); }
-    set(B.hips, tilt, hy, hz); set(B.chest, -(W3(r, .045, .27, .33) + lean * .5 + Math.max(0, sl) * .2) + Math.cos((ph - .1) * 2 * TAU) * W3(r, .005, .022, .025), w(.03) * W3(r, .17, .42, .50) - hy * .2, -w(.05) * W3(r, .03, .10, .11) - hz * .8);
-    set(B.head, -tilt * .9 + W3(r, .03, .20, .25) + lean * .45, -w(.03) * W3(r, .09, .27, .32), w(.05) * W3(r, .015, .06, .07) + hz * .1);
-    // arms: loose from the shoulder down, each joint a little later than the one above it. Behind, the elbow rides up and out with the forearm hanging from it;
-    // on the way through, the elbow falls open and the hand drops past the hip; in front it folds softly toward the middle. The left one swings a touch bigger
-    for (const [a, o, g, big] of [[B.armL, 0, -1, 1.08], [B.armR, .5, 1, .94]]) { const q = (ph + o - W3(r, .05, .035, .03)) * TAU, q1 = q - W3(r, .45, .62, .58), q2 = q - W3(r, .8, 1.25, 1.15), u = -Math.cos(q) + .10 * Math.sin(2 * q), back = .5 + .5 * Math.cos(q), late = .5 + .5 * Math.cos(q1);
-      set(a, W3(r, .05, .05, .18) + u * big * W3(r, .31, .60, .78), g * (W3(r, .06, .16, .18) + (1 - late) * W3(r, .12, .50, .50)), g * (W3(r, .10, .22, .23) + back * back * W3(r, .04, .30, .33) + Math.sin(q) * W3(r, .01, .07, .07)));
-      set(a + 1, W3(r, .30, .90, 1.08) + Math.cos(2 * q1) * W3(r, .03, .17, .21) + Math.cos(q1) * W3(r, -.13, .27, .17), 0, 0); set(a + 2, W3(r, .08, .02, .02) + Math.cos(q2) * W3(r, -.10, .24, .24), 0, g * (Math.cos(q2) * W3(r, .12, .17, .17) - W3(r, 0, .12, .12))); } }
+    const i = r < 1 ? 0 : 1; ga = CLIPS[i]; gb = CLIPS[i + 1]; gt = clamp(r - i, 0, 1);
+    const duty = Math.min(mix(ga.duty, gb.duty, gt), W3(r, .85, .92, 1.0) / L), ahead = duty * L * mix(ga.ahead, gb.ahead, gt), scale = L / mix(ga.L, gb.L, gt);
+    const up = c => at(c.curves.up, c.duty < .45 ? warp(c, ph % .5, Math.min(duty, .45), .5) : ph), bob = mix(up(ga), up(gb), gt);   // runners' hips keep time with their own footfalls
+    const soft = W3(r, .018, SOFT, SOFT), sink = G.sink = W3(r, .018, .07, .095) - bob * W3(r, 1, .6, .6) /* a walk vaults over a straight leg; a run at its captured height bounces too much */, sway = G.sway = read('sw', ph);
+    const upright = -(mix(ga.lean, gb.lean, gt) + lean * .5), tilt = upright + read('hx', ph), hy = read('hy', ph), hz = read('hz', ph), cy = read('cy', ph), cz = read('cz', ph), chest = -(lean * .3 + Math.max(0, sl) * .2);
+    hipQ.setFromEuler(e.set(tilt, hy, hz));
+    for (const [l, o, g] of [[B.legL, 0, -1], [B.legR, .5, 1]]) { step((ph + o) % 1, L, duty, ahead, scale);
+      joint.set(g * .088, -.03, 0).applyQuaternion(hipQ);   // the hip joint itself moves as the pelvis turns, tips and rolls
+      const f = foot.f + joint.z, h = .92 - sink + joint.y + .03 - foot.y - foot.f * sl, d0 = Math.hypot(f, h), d = d0 > LEG - soft ? LEG - soft * Math.exp((LEG - soft - d0) / soft) : Math.max(.2, d0), kn = -Math.acos(clamp((d * d - TH * TH - SH * SH) / (2 * TH * SH), -1, 1)), th = Math.atan2(f, h) + Math.atan2(SH * Math.sin(-kn), TH + SH * Math.cos(kn));
+      e.setFromQuaternion(legQ.setFromEuler(e.set(th, 0, -g * W3(r, .03, .062, .07) - sway * 1.2)).premultiply(invQ.copy(hipQ).invert())); set(l, e.x, e.y, e.z);   // the leg is aimed in the body's frame, whatever the hips are doing
+      set(l + 1, kn); set(l + 2, clamp(foot.a + Math.atan(sl) * .8 - th - kn, -1.05, .5)); }
+    set(B.hips, tilt, hy, hz); set(B.chest, chest + read('cx', ph), cy, cz);
+    set(B.head, -(upright + chest) * .9 + read('nx', ph), -(hy + cy) * .8 + read('ny', ph) * .4, -(hz + cz) * .6);   // the eyes stay forward
+    for (const [a, o, g] of [[B.armL, 0, -1], [B.armR, .5, 1]]) { const p = (ph + o) % 1; // one arm is measured, the other is its mirror half a cycle later
+      set(a, read('ax', p), -g * read('ay', p), -g * (read('az', p) + W3(r, .07, .1, .07)));   // held out a touch: this body is broader than the actors'
+      set(a + 1, read('el', p)); set(a + 2, W3(r, .08, .02, .02)); } }
   function idlePose(t) { const b = Math.sin(t * 1.7), s = Math.sin(t * .42), k = clamp(s * 2.2, -1, 1); P.fill(0); set(B.hips, 0, k * .05, k * .045); set(B.chest, -.03 + b * .014, -k * .06, -k * .06); set(B.head, .02 - b * .01, Math.sin(t * .31) * .35 * clamp(Math.sin(t * .13) * 3, 0, 1), k * .02); set(B.armL, .05 + b * .01, 0, -.11); set(B.armR, .02 + b * .01, 0, .11); set(B.foreL, .24); set(B.foreR, .2); set(B.legL, .03 + Math.max(0, k) * .16, 0, -.05 - k * .045); set(B.shinL, -.05 - Math.max(0, k) * .26); set(B.footL, .02 + Math.max(0, k) * .1); set(B.legR, .03 + Math.max(0, -k) * .16, 0, .05 - k * .045); set(B.shinR, -.05 - Math.max(0, -k) * .26); set(B.footR, .02 + Math.max(0, -k) * .1); }
   const crouch = (c, reach = 0) => { for (const [l, s] of [[B.legL, -1], [B.legR, 1]]) { P[l * 3] = mix(P[l * 3], 1.35, c); P[l * 3 + 2] = mix(P[l * 3 + 2], s * .16, c); P[l * 3 + 3] = mix(P[l * 3 + 3], -2.0, c); P[l * 3 + 6] = mix(P[l * 3 + 6], .62, c); } P[B.chest * 3] = mix(P[B.chest * 3], -.75, c); P[B.head * 3] = mix(P[B.head * 3], .45, c); for (const [a, s] of [[B.armL, -1], [B.armR, 1]]) { P[a * 3] = mix(P[a * 3], reach, c); P[a * 3 + 2] = mix(P[a * 3 + 2], s * .45, c); P[a * 3 + 3] = mix(P[a * 3 + 3], .5, c); } };
   function trick(name, dur) { const T = TRICKS[name]; if (!T) return; A.trick = { axis: new V3(...T[0]).normalize(), turns: T[1], pose: T[2], dur: dur ? clamp(dur, .5, T[3] * 1.25) : T[3], name, r: 0, n: 1 }; A.tt = 0; A.last = name; }
@@ -60,7 +67,7 @@ export function createAnim(ride) {
     A.time += dt; A.since += dt; A.landT += dt; A.roll += dt; const sp = Math.hypot(vel.x, vel.z), st = S.mode === 'foot' ? (S.ground ? 'ground' : 'air') : S.mode, riding = st === 'board' || st === 'bike'; if (st !== A.state) { A.state = st; A.since = 0; if (st === 'swing') { A.arm = -A.arm; A.trick = null; } if (st !== 'air') A.trick = A.trick && st === 'glide' ? null : A.trick; }
     let swayT = 0, glide = 0, level = 0, k = mix(9, 30, clamp(A.since / .28, 0, 1)), off = 0, free = false, aim = null, com = .95; P.fill(0); e.set(0, S.yaw, 0); rootT.setFromEuler(e);
     const dy = Math.atan2(Math.sin(S.yaw - A.pyaw), Math.cos(S.yaw - A.pyaw)); A.pyaw = S.yaw; A.turnRate += (clamp(dy / Math.max(dt, .004), -6, 6) - A.turnRate) * Math.min(1, dt * 8);
-    if (st === 'ground') { const r = sp < 2.6 ? clamp((sp - 1.6) / 2.4, 0, .4) : clamp(.4 + (sp - 2.6) / 3, 0, 1) + clamp((sp - 5.2) / 3.6, 0, 1), fw = -(vel.x * Math.sin(S.yaw) + vel.z * Math.cos(S.yaw)), ac = clamp((fw - A.fw) / Math.max(dt, .004), -14, 14); const amt = clamp(sp / 1.2, 0, 1), L = Math.max(1.05, .70 + .42 * sp), was = A.phase; A.fw = fw; A.lean += (clamp(ac * .035, -.14, .26) - A.lean) * Math.min(1, dt * 6); A.phase = (A.phase + sp * dt / L) % 1; if ((was < .5) !== (A.phase < .5) && sp > .8) A.step = sp;
+    if (st === 'ground') { const r = sp < 2.6 ? clamp((sp - 1.6) / 2.4, 0, .4) : clamp(.4 + (sp - 2.6) / 3, 0, 1) + clamp((sp - 5.2) / 3.6, 0, 1), fw = -(vel.x * Math.sin(S.yaw) + vel.z * Math.cos(S.yaw)), ac = clamp((fw - A.fw) / Math.max(dt, .004), -14, 14); const amt = clamp(sp / 1.2, 0, 1), L = Math.max(1.05, .87 + .38 * sp), was = A.phase; A.fw = fw; A.lean += (clamp(ac * .035, -.14, .26) - A.lean) * Math.min(1, dt * 6); A.phase = (A.phase + sp * dt / L) % 1; if ((was < .5) !== (A.phase < .5) && sp > .8) A.step = sp;
 if (A.since > .28) k = 50; const lead = sp / L / k; let sink = 0; if (amt < 1) idlePose(A.time); blend(() => { gait((A.phase + lead) % 1, r, L, clamp(S.slope || 0, -.5, .6), A.lean); sink = G.sink; }, ease(amt)); swayT = G.sway * ease(amt); glide = ease(amt) * (1 - clamp(S.brake * 1.2 || 0, 0, 1)) * (1 - clamp(S.push || 0, 0, 1)) * (S.charge > 0 ? 0 : 1) * (A.landT < A.landDur ? 0 : 1); level = -sink;
       A.bank += (clamp(-A.turnRate * sp * .015, -.44, .44) - A.bank) * Math.min(1, dt * 7); e.set(0, 0, -A.bank); rootT.multiply(tmp.setFromEuler(e));
       if (S.brake > .05) blend(() => { set(B.chest, .28); set(B.head, -.2); set(B.legL, .75); set(B.shinL, -.35); set(B.footL, .2); set(B.legR, .1); set(B.shinR, -.95); set(B.armL, -.3, 0, -.9); set(B.armR, -.2, 0, .9); }, clamp(S.brake, 0, 1) * .85);
