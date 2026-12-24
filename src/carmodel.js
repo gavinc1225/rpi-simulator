@@ -54,16 +54,16 @@ export function carGeo(k, lod) {
   for (let i = 0; i + 1 < foot.length; i++) for (let j = 0; j + 1 < levels.length; j++) quad(side[j][i], side[j + 1][i], side[j + 1][i + 1], side[j][i + 1], j === pane && i % 2 === 1 ? 1 : 0, 'flank');
 
   // ---- wheels, set into dark arches
-  const zo = w + .035, n = far ? 8 : 14, AR = R + .05;
+  const zo = w + .035, n = far ? 8 : 14, AR = R + .032;
   for (const x of [-ax, ax]) {
     const at = (i, r, z) => { const a = i / n * 2 * Math.PI; return [x + Math.cos(a) * r, R + Math.sin(a) * r, z]; }, ring = (r, z) => Array.from({ length: n + 1 }, (_, i) => at(i, r, z));
     const band = (A, B, s, g) => { for (let i = 0; i < n; i++) quad(A[i], B[i], B[i + 1], A[i + 1], s, g); };
     const sill = (x < 0 ? st[4] : st[9])[2], a0 = Math.asin((sill - R) / AR), m = far ? 4 : 10;
     fan([x, R, w + .006], Array.from({ length: m + 1 }, (_, i) => { const a = a0 + (Math.PI - 2 * a0) * i / m; return [x + Math.cos(a) * AR, R + Math.sin(a) * AR, w + .006]; }), 2, 'arch');
-    if (far) { band(ring(R, zo - .02), ring(R, w - .2), 2, 'tread' + x); fan([x, R, zo - .02], ring(R, zo - .02), 2, 'face'); fan([x, R, zo - .01], ring(R * .58, zo - .01), 7, 'face'); continue; }
-    band(ring(R, zo - .035), ring(R, w - .19), 2, 'tyre' + x); band(ring(R * .9, zo), ring(R, zo - .035), 2, 'tyre' + x); band(ring(R * .64, zo), ring(R * .9, zo), 2, 'tyre' + x);
-    band(ring(R * .54, zo - .01), ring(R * .64, zo), 5, 'rim'); fan([x, R, zo - .022], ring(R * .54, zo - .022), 2, 'dish');
-    for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 1.5708, p = (b, r) => [x + Math.cos(a + b) * r, R + Math.sin(a + b) * r, zo - .012]; quad(p(-.9, R * .14), p(-.17, R * .57), p(.17, R * .57), p(.9, R * .14), 5, 'rim'); tri([x, R, zo - .012], p(-.9, R * .14), p(.9, R * .14), 5, 'rim'); }
+    if (far) { band(ring(R, zo - .02), ring(R, w - .2), 2, 'tread' + x); fan([x, R, zo - .02], ring(R, zo - .02), 2, 'face'); fan([x, R, zo - .01], ring(R * .65, zo - .01), 7, 'face'); continue; }
+    band(ring(R, zo - .035), ring(R, w - .19), 2, 'tyre' + x); band(ring(R * .9, zo), ring(R, zo - .035), 2, 'tyre' + x); band(ring(R * .71, zo), ring(R * .9, zo), 2, 'tyre' + x);
+    band(ring(R * .62, zo - .01), ring(R * .71, zo), 5, 'rim'); fan([x, R, zo - .022], ring(R * .62, zo - .022), 2, 'dish');
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 1.5708, p = (b, r) => [x + Math.cos(a + b) * r, R + Math.sin(a + b) * r, zo - .012]; quad(p(-.9, R * .14), p(-.17, R * .65), p(.17, R * .65), p(.9, R * .14), 5, 'rim'); tri([x, R, zo - .012], p(-.9, R * .14), p(.9, R * .14), 5, 'rim'); }
   }
 
   // ---- lamps that wrap the corner: a strip from the end face round onto the flank
@@ -80,6 +80,8 @@ export function carGeo(k, lod) {
   if (!far) {
     end(nose[0] + .036, 1, .15, nose[2] + .07, nose[2] + .16, 6);
     end(tail[0] - .034, -1, .17, tail[3] - .29, tail[3] - .16, 6);
+    const back = (z0, z1, ya, yb) => { const h = tail[1] * w, P = (z, y) => [tail[0] - .03 * (1 - z / h) - .005, y, z]; quad(P(z0, ya), P(z1, ya), P(z1, yb), P(z0, yb), 2); };   // the line above the bumper
+    const by = tail[2] + (tail[3] - tail[2]) * .3; back(0, tail[1] * w * .93, by, by + .013);
     // door seams and handles, lying on the flank
     const flank = (x, y) => { let i = 0; while (i < st.length - 2 && st[i + 1][0] < x) i++; const a = st[i], b = st[i + 1], t = (x - a[0]) / (b[0] - a[0] || 1), p = section(a.map((v, j) => mix(v, b[j], t)), w).slice(1, 5); let j = 0; while (j < 2 && p[j + 1][1] < y) j++; return mix(p[j][0], p[j + 1][0], (y - p[j][1]) / (p[j + 1][1] - p[j][1])) + .007; };
     const patch = (x0, x1, ya, yb, s) => quad([x0, ya, flank(x0, ya)], [x1, ya, flank(x1, ya)], [x1, yb, flank(x1, yb)], [x0, yb, flank(x0, yb)], s);
@@ -103,10 +105,10 @@ export function carGeo(k, lod) {
 // iP: x, y, z, heading. iC: paint, roof height factor. iT: rise along, rise across, lamps, brakes. vC.a: 0 paint, .3 matte, 1 glass, 2+ head lamp, 4+ tail lamp
 const V = `${SRGB} attribute float aS; attribute vec4 iP, iC, iT; varying vec3 vW, vN; varying vec4 vC; uniform float uFar;
   void main() { vec3 p = position; p.y *= iC.w; float d = distance(iP.xyz, cameraPosition); p *= 1. - smoothstep(uFar * .9, uFar, d); p.y += p.x * iT.x + p.z * iT.y; float c = cos(iP.w), s = sin(iP.w); vW = iP.xyz + vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z); vN = vec3(c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z);
-    vC = aS < .5 ? vec4(lin(iC.rgb), 0.) : aS < 1.5 ? vec4(.045, .065, .088, 1.) : aS < 2.5 ? vec4(.024, .025, .029, .3) : aS < 3.5 ? vec4(.72, .72, .68, 2. + iT.z) : aS < 4.5 ? vec4(.36, .032, .03, 4. + max(iT.z * .45, iT.w)) : aS < 5.5 ? vec4(.40, .42, .44, .3) : aS < 6.5 ? vec4(.62, .62, .58, .3) : vec4(.23, .245, .26, .3); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+    vC = aS < .5 ? vec4(lin(iC.rgb) * mix(.74, 1., smoothstep(.2, .85, position.y)), 0.) : aS < 1.5 ? vec4(.045, .065, .088, 1.) : aS < 2.5 ? vec4(.024, .025, .029, .3) : aS < 3.5 ? vec4(.72, .72, .68, 2. + iT.z) : aS < 4.5 ? vec4(.36, .032, .03, 4. + max(iT.z * .45, iT.w)) : aS < 5.5 ? vec4(.47, .49, .51, .3) : aS < 6.5 ? vec4(.62, .62, .58, .3) : vec4(.23, .245, .26, .3); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 // paint mirrors the sky a little, more at grazing angles, with a soft band of light where the side turns over at the shoulder
 const Fr = `${LIGHT}${FOG} uniform vec3 uSkyMid; varying vec3 vW, vN; varying vec4 vC; void main() { vec3 n = normalize(vN), V = normalize(cameraPosition - vW); float sh = shadowAt(vW, n), fr = pow(1. - max(dot(n, V), 0.), 3.); vec3 c = light(vC.rgb, n, sh);
-    if (vC.a > .5 && vC.a < 1.5) c = mix(c, uSkyMid * .65, .08 + .5 * fr); else if (vC.a > .2 && vC.a < .5) c = mix(c, uSkyMid * .6, .1 * fr);
+    if (vC.a > .5 && vC.a < 1.5) c = mix(c, uSkyMid * .7, .06 + .45 * fr + .34 * smoothstep(-.05, .75, reflect(-V, n).y)); else if (vC.a > .2 && vC.a < .5) c = mix(c, uSkyMid * .6, .1 * fr);
     else { float band = smoothstep(.12, .42, n.y) * (1. - smoothstep(.48, .85, n.y)); c = mix(c, uSkyMid * .9, .045 + .24 * fr + .11 * band); c += uGlow * vC.rgb * .3 * fr * sh; }
     if (vC.a > 3.9) c += vec3(1.1, .10, .06) * (vC.a - 4.); else if (vC.a > 1.9) c += vec3(1.5, 1.28, .9) * (vC.a - 2.); ${OUT('fog(c, vW)')} }`;
 // the paint, and the plain material for the shadow pass. uFar is the range in metres
