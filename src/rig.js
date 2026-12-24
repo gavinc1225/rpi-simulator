@@ -119,7 +119,7 @@ export function buildBody(o) {
     collar(.056, .012, 1.485, S.trim, '#ffffff');
   }
   if (hock) {
-    for (const side of [-1, 1]) { patch(y => -.2, y => .2, 1.355, 1.452, side, .005, S.trim, '#ffffff', 10, 4); patch(-.19, .19, 1.338, 1.348, side, .005, S.trim, '#ffffff', 10, 1); }
+    for (const side of [-1, 1]) { patch(y => -.19 + Math.max(0, y - 1.4) * .9, y => .19 - Math.max(0, y - 1.4) * .9, 1.355, 1.448, side, .008, S.trim, '#ffffff', 18, 6); patch(-.19, .19, 1.338, 1.348, side, .005, S.trim, '#ffffff', 10, 1); }
     hoop(hem + .03, .045, .003, S.trim); hoop(hem + .09, .016, .003, S.trim); collar(.069, .016, 1.466, S.top, '#cccccc');
     for (const y of [1.452, 1.425, 1.40]) band(G, [onT(-.026, y, -1, .012), onT(.026, y - .014, -1, .012)], .005, S.trim, '#ffffff', [0, 1, 0]);
     // the number, "24", from strokes on a 2 by 4 grid
@@ -219,7 +219,7 @@ export function buildBody(o) {
     loft(G, [[0, 1.075, .262 + z, .07, .012, 15], [0, 1.095, .268 + z, .094, .024, 15], [0, 1.19, .272 + z, .096, .026, 15], [0, 1.215, .262 + z, .078, .014, 15]], S.pack, { n: 16, sq: 3, hex: '#d4d4d4' });
     band(G, [[-.075, 1.183, .2975 + z, 15], [0, 1.186, .2995 + z, 15], [.075, 1.183, .2975 + z, 15]], .01, S.trim, '#ffffff', [0, 1, 0]);
     put(G, new THREE.TorusGeometry(.028, .007, 5, 10, Math.PI).translate(0, 1.42, .165 + z), 15, S.pack, '#b0b0b0');
-    for (const g of [-1, 1]) band(G, [[g * .09, 1.385, .15 + z, 15], onT(g * .098, 1.425, 1, .012), [g * .103, 1.466 + off * .7, .03, 1], [g * .105, 1.462 + off * .7, -.035, 1], onT(g * .11, 1.405, -1, .012), onT(g * .118, 1.32, -1, .011), onT(g * .125, 1.22, -1, .011), onT(g * .14, 1.13, -1, .01), onT(g * .165 * wa, 1.09, -1, .008), [g * (.15 * wa + back), 1.075, .06, 0, 1, .7], [g * .11, 1.08, .16 + z, 15]], .03, S.pack, '#c4c4c4');
+    const p = puff ? .024 : 0; for (const g of [-1, 1]) band(G, [[g * .09, 1.385, .15 + z, 15], onT(g * .098, 1.425, 1, .012 + p), [g * .103, 1.466 + off * .7 + p * .6, .03, 1], [g * .105, 1.462 + off * .7 + p * .6, -.035, 1], onT(g * .11, 1.405, -1, .012 + p), onT(g * .118, 1.32, -1, .011 + p), onT(g * .125, 1.22, -1, .011 + p), onT(g * .14, 1.13, -1, .01 + p), onT(g * .165 * wa, 1.09, -1, .008 + p), [g * (.15 * wa + back), 1.075, .06, 0, 1, .7], [g * .11, 1.08, .16 + z, 15]], .03, S.pack, '#c4c4c4');
   } else if (bag === 'Messenger') {
     const x = y => .11 - (1.44 - y) / .45 * .25;
     for (const side of [-1, 1]) band(G, [1.44, 1.40, 1.34, 1.28, 1.21, 1.14, 1.07, .99].map(y => onT(x(y), y, side, puff ? .03 : .011)), .032, S.pack, '#c8c8c8', [.87, -.5, 0]);

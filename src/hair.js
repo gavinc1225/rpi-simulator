@@ -53,9 +53,9 @@ export function hair(out, o) {
     for (let j = 9; j <= 10; j++) for (let i = 0; i < 36; i++) { const v = j * 36 + i; if (j === 10) { B.setW(v, SLOT.skin); C.setXYZ(v, .93, .93, .93); } } }
   else if (s === 'Textured crop') {
     scalp(() => .007);
-    for (const r of roots(94)) { const topmost = r.vy > .5, front = r.p.z < -.045 && r.vy > .42, len = topmost ? sd(.07, .088) : sd(.062, .075);   // short, flat sides; longer on top, combed forward and across
-      const flow = topmost ? V(.32 + sd(-.08, .08), -.05, -1) : r.p.z > .04 ? V(0, -1, .12) : V(0, -1, -.5); flow.normalize().multiplyScalar(len);
-      const at = (t, up) => surf(r.p.clone().addScaledVector(flow, t), up), tip = at(1, front ? .034 : topmost ? .012 : .007); if (front) tip.y += .014; if (tip.z < -.08 && tip.y < 1.722) tip.y = 1.722;
+    for (const r of roots(94)) { const topmost = r.vy > .5, front = r.p.z < -.045 && topmost, len = topmost ? sd(.07, .088) : sd(.062, .075);   // short, flat sides; longer on top, combed forward and across
+      const flow = topmost ? V(.32 + sd(-.08, .08), -.05, -1) : r.p.z > .04 ? V(0, -1, .12) : V(0, -1, r.p.z < -.03 ? .35 : -.2); flow.normalize().multiplyScalar(len);
+      const at = (t, up) => surf(r.p.clone().addScaledVector(flow, t), up), tip = at(1, front ? .034 : topmost ? .012 : .007); if (front) tip.y += .014; if (topmost && tip.z < -.08 && tip.y < 1.722) tip.y = 1.722;
       lock([at(0, .005), at(.35, front ? .022 : topmost ? .017 : .0095), at(.7, front ? .033 : topmost ? .018 : .0095), tip], topmost ? sd(.034, .042) : .037, { sway: .3, thick: topmost ? .35 : .14, tip: .8 }); }
   } else if (s === 'Messy') {
     scalp(() => .008); const crown = on(2.9, 1.773);
@@ -64,7 +64,7 @@ export function hair(out, o) {
       const side = V(-flow.z, 0, flow.x).multiplyScalar(sd(-.3, .3)), at = (t, up, w = 0) => { const p = surf(r.p.clone().addScaledVector(flow, t).addScaledVector(side, w), up); if (p.z < -.07 && p.y < 1.708) p.y = 1.708; return p; };
       lock([at(0, .004), at(.35, .022, .5), at(.7, sd(.022, .032), .8), at(1, flick ? sd(.045, .062) : sd(.014, .024), .2)], sd(.042, .056), { sway: fringe ? .5 : .6, rings: 7 }); }
   } else if (s === 'Curly' || s === 'Afro') {
-    const afro = s === 'Afro', thick = (a, y) => .004 + (afro ? .058 : .016) * ease((y - line(a)) / (afro ? .065 : .05)), bump = (a, y) => Math.sin(a * 9 + y * 140) * Math.sin(y * 260 + a * 4) * (afro ? .006 : .004);
+    const afro = s === 'Afro', thick = (a, y) => .004 + (afro ? .058 : .026) * ease((y - line(a)) / (afro ? .065 : .05)), bump = (a, y) => Math.sin(a * 9 + y * 140) * Math.sin(y * 260 + a * 4) * (afro ? .006 : .004);
     scalp((a, y) => Math.max(.004, thick(a, y) + bump(a, y) * ease((y - line(a)) / .03)), afro ? .92 : .86, afro ? 36 : 30, afro ? 11 : 8, afro ? .25 : .1);
     for (const r of roots(afro ? 100 : 96, afro ? .014 : .006)) { const up = thick(r.a, r.y) * (afro ? .8 : .6), R = on(r.a, r.y, up), n = R.clone().sub(on(r.a, r.y)).normalize(), f = V(sd(-1, 1), sd(-1, 1), sd(-1, 1)); f.addScaledVector(n, -f.dot(n)).normalize(); const g = n.clone().cross(f);
       const k = (afro ? .8 : 1 + Math.max(0, r.vy) * .35) * sd(.85, 1.15), P = (u, v, w) => R.clone().addScaledVector(n, u * k).addScaledVector(f, v * k).addScaledVector(g, w * k);
@@ -96,7 +96,6 @@ export function hair(out, o) {
     for (const g of [-1, 1]) { const C = V(g * .083, 1.782, .024), n = unit(C), base = C.clone().addScaledVector(n, -.032);
       pulled(base, g > 0 ? .06 : -Math.PI + .03, g > 0 ? Math.PI - .03 : -.06, 12, .05, roots(30, .035).filter(r => r.p.x * g > .012 && r.p.distanceTo(base) > .05).map(r => on(r.a, r.y, .004)));
       if (capped) continue;
-      tie(base.clone().addScaledVector(n, .006), .03, n);
       const B = new THREE.SphereGeometry(.037, 12, 8).translate(C.x, C.y, C.z); put(out, B, 2, SLOT.hair, grey(.88));
       const x = V(1, 0, 0).addScaledVector(n, -n.x).normalize(), z = n.clone().cross(x);
       for (let i = 0; i < 6; i++) { const a = i * 1.047 + rnd() * .3, P = (b, up, r) => C.clone().addScaledVector(x, Math.cos(b) * r).addScaledVector(z, Math.sin(b) * r).addScaledVector(n, up);
@@ -104,9 +103,9 @@ export function hair(out, o) {
     wisps(.11);
   } else if (s === 'Braids') {
     scalp(() => .007);
-    for (const g of [-1, 1]) { const start = V(g * .08, 1.585, .09);
+    for (const g of [-1, 1]) { const start = V(g * .092, 1.585, .066);
       pulled(start, g > 0 ? .05 : -Math.PI + .02, g > 0 ? Math.PI - .02 : -.05, 11, .056, roots(34, .03).filter(r => r.p.x * g > .006 && r.vy > .25).map(r => on(r.a, r.y, .004)));
-      const c = new THREE.CatmullRomCurve3([start, V(g * .14, 1.518, .075), V(g * .162, 1.466, -.005), V(g * .128, 1.4, -.14), V(g * .103, 1.25, -.17)]), N = 11;
+      const c = new THREE.CatmullRomCurve3([start, V(g * .122, 1.53, .04), V(g * .142, 1.475, -.035), V(g * .132, 1.4, -.125), V(g * .11, 1.25, -.175)]), N = 11;
       for (let i = 0; i < N; i++) { const t = i / N, side = i % 2 ? 1 : -1, at = (dt, x) => { const u = clamp(t + dt / N, 0, 1), p = c.getPoint(u), T = c.getTangent(u), B = T.clone().cross(V(g * .5, 0, -1)).normalize(); return p.addScaledVector(B, x * side * (1 - u * .3)); };
         lock([at(-.3, .017), at(.4, .017), at(1.1, .006), at(1.75, -.008)], .046 * (1 - t * .3), { sway0: t * .55, sway: (t + 1.75 / N) * .55, thick: .8, tip: .75, rings: 5, sides: 5 }); }
       const e = c.getPoint(1); tie(e, .011, c.getTangent(1), .007);
@@ -131,14 +130,14 @@ export const SWAY = /* glsl */`uniform vec3 uHair; vec3 sway(vec3 w, vec3 p, vec
   if (p.y < 1.62) { mat4 c = uB[1]; vec3 b = transpose(mat3(c)) * (w - c[3].xyz) / s2; if (b.y < 1.57) { vec2 e = vec2(b.x / .2, (b.z - .01) / (b.z > .01 ? .19 : .145)), e0 = vec2(p.x / .2, (p.z - .01) / (p.z > .01 ? .19 : .145)); float n = length(e), least = min(length(e0), 1.4) * smoothstep(1.57, 1.49, b.y);
     if (n < least) { b.xz = vec2(0., .01) + (b.xz - vec2(0., .01)) * least / max(n, .05); w = (c * vec4(b, 1.)).xyz; } } }
   return w; }`;
-// how far the tips trail, in metres: a damped spring behind the head's movement, with a light breeze when it is still. step() is called every frame with the head's place
+// how far the tips trail, in metres: a damped spring behind the head's movement, with a light breeze when it is still. step() is called every frame with the head's place and turn
 export function createSway() {
-  const v = V(0, 0, 0), u = V(0, 0, 0), last = V(0, 0, 0), to = V(0, 0, 0); let seen = false, t = 0;
+  const v = V(0, 0, 0), u = V(0, 0, 0), last = V(0, 0, 0), to = V(0, 0, 0), aim = V(0, 0, 0), was = V(0, 0, 0); let seen = false, t = 0;
   return { v,
-    step(dt, head) { if (!(dt > 0)) return v; dt = Math.min(dt, .1); t += dt; to.subVectors(head, last).divideScalar(dt); if (!seen || !(to.lengthSq() < 3600)) to.set(0, 0, 0); last.copy(head); seen = true;   // over 60 m/s it was put there, it did not move
-      const calm = Math.max(0, 1 - to.length() / 2), gust = .65 + .35 * Math.sin(t * .7), fall = Math.max(0, -to.y) * .002; to.multiplyScalar(-.011); to.y += fall;
-      to.x += (.008 * Math.sin(t * 1.3) + .003 * Math.sin(t * 3.1)) * calm * gust; to.z += .006 * Math.sin(t * 1.7 + 1) * calm * gust; to.clampLength(0, .12);
+    step(dt, head, turn) { if (!(dt > 0)) return v; dt = Math.min(dt, .1); t += dt; to.subVectors(head, last).divideScalar(dt); if (!seen || !(to.lengthSq() < 3600)) to.set(0, 0, 0); last.copy(head); aim.set(0, 0, .2).applyQuaternion(turn); if (seen) to.addScaledVector(was.subVectors(aim, was), Math.min(4 / dt, 240)); was.copy(aim); seen = true;   // over 60 m/s it was put there, it did not move
+      const calm = Math.max(0, 1 - to.length() / 2), gust = .65 + .35 * Math.sin(t * .7), fall = Math.max(0, -to.y) * .002; to.multiplyScalar(-.014); to.y += fall;
+      to.x += (.008 * Math.sin(t * 1.3) + .003 * Math.sin(t * 3.1)) * calm * gust; to.z += .006 * Math.sin(t * 1.7 + 1) * calm * gust; to.clampLength(0, .15);
       for (let n = Math.ceil(dt / .008), h = dt / n; n > 0; n--) { u.addScaledVector(to, 90 * h).addScaledVector(v, -90 * h).multiplyScalar(1 - 9 * h); v.addScaledVector(u, h); }
-      return v.clampLength(0, .12); },
+      return v.clampLength(0, .15); },
     reset() { v.set(0, 0, 0); u.set(0, 0, 0); seen = false; } };
 }

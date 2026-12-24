@@ -124,7 +124,7 @@ if (A.since > .28) k = 50; const lead = sp / L / k; let sink = 0; if (amt < 1) i
       holdGrip(W, 1, W.wr, B.armR, BIND, wp, wq, wq[B.chest]); holdGrip(W, -1, W.wl, B.armL, BIND, wp, wq, wq[B.chest]); if (H !== 1) { W.pos.sub(pos).multiplyScalar(H).add(pos); W.size *= H; } }
     scl.setScalar(1); for (let b = 0; b < 16; b++) { bones[b].compose(wp[b], wq[b], ONE); v.set(-BIND[b][0], -BIND[b][1], -BIND[b][2]); bones[b].multiply(TR.makeTranslation(v.x, v.y, v.z)); if (H !== 1) scaleAbout(bones[b], pos); }
     hand(A.hand, A.arm > 0 ? B.handR : B.handL, pos); hand(A.hand2, A.arm > 0 ? B.handL : B.handR, pos);
-    U.uHair.value.copy(sway.step(dt, wp[B.head]));
+    U.uHair.value.copy(sway.step(dt, wp[B.head], wq[B.head]));
     v.set(-vel.x, -vel.y * .7, -vel.z); const l = v.length(), g = clamp(l / 22, 0, 1.25); v.multiplyScalar(l > .1 ? 1 / l : 0); U.uAir.value.set(v.x + .15, v.y, v.z + .1, .1 + g);
   }
   const TR = new THREE.Matrix4(), SM = new THREE.Matrix4(); let H = 1; const scaleAbout = (m, p) => m.premultiply(SM.makeTranslation(p.x, p.y, p.z).scale(scl.setScalar(H)).multiply(TR.makeTranslation(-p.x, -p.y, -p.z)));
