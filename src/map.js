@@ -134,9 +134,11 @@ export function createMap({ H, G, B, world, land, plants, props, signs, renderer
   const zoomMini = f => { rTo = clamp(rTo * f, NEAR, FAR); M.idle = Math.min(M.idle, 0); clearTimeout(M.saveT); M.saveT = setTimeout(() => store.set('mapzoom', Math.round(rTo)), 400); };
   mini.tabIndex = 0; mini.setAttribute('aria-label', 'Open the map'); mini.title = 'Drag to look around, scroll to zoom, click for the big map';
   mini.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });   // keeps the keyboard with the game
-  mini.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); if (!M.ptr.size) { M.moved = 0; } M.ptr.set(e.pointerId, [e.clientX, e.clientY]); mini.setPointerCapture(e.pointerId); M.gap = 0; });
+  // A phone can swallow a finger's "up" (system swipe, notification, app switch). A forgotten finger is let go here, and that is never a tap: moved = 99 also stops a late click.
+  const freeMini = () => { if (!M.ptr.size) return; M.ptr.clear(); M.gap = 0; M.moved = 99; mini.classList.remove('drag'); };
+  mini.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); if (e.isPrimary) freeMini(); /* the first finger on the screen: any older one is gone */ if (!M.ptr.size) { M.moved = 0; } M.ptr.set(e.pointerId, [e.clientX, e.clientY]); mini.setPointerCapture(e.pointerId); M.gap = 0; });
   mini.addEventListener('pointermove', e => { const p = M.ptr.get(e.pointerId); if (!p) return; e.stopPropagation(); const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (M.ptr.size > 1) { const [a, b] = [...M.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (M.gap) zoomMini(M.gap / Math.max(8, d)); M.gap = d; M.moved = 99; return; } M.moved += Math.hypot(dx, dy); if (M.moved > 5) { mini.classList.add('drag'); pan(dx, dy); } });
-  const endMini = e => { M.ptr.delete(e.pointerId); M.gap = 0; if (!M.ptr.size) mini.classList.remove('drag'); }; mini.addEventListener('pointerup', endMini); mini.addEventListener('pointercancel', endMini);
+  const endMini = e => { M.ptr.delete(e.pointerId); M.gap = 0; if (!M.ptr.size) mini.classList.remove('drag'); }; mini.addEventListener('pointerup', endMini); mini.addEventListener('pointercancel', endMini); mini.addEventListener('lostpointercapture', e => { if (M.ptr.has(e.pointerId)) { M.moved = 99; endMini(e); } });   // also comes after every normal up, when the finger is already off the list
   mini.addEventListener('click', e => { if (M.moved > 5 && e.detail) return; open(); }); mini.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); open(); } });
   mini.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); zoomMini(Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * .0016)); }, { passive: false });
   function drawMini(dt) {
@@ -160,17 +162,18 @@ export function createMap({ H, G, B, world, land, plants, props, signs, renderer
   const glideTo = (x, z, k = V.k) => { V.on = null; V.vx = V.vz = 0; k = clamp(k, kMin(), K1); if (calm.matches) { V.k = V.to = k; V.x = x; V.z = z; hold(); } else V.glide = { x0: V.x, z0: V.z, k0: V.k, x, z, k, t: 0 }; V.dirty = true; };
   const at = e => { const b = bigC.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const grip = () => { const [a, b] = [...V.ptr.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), k: V.k, m, w: toW(...m) }; };   // what two fingers are holding
-  bigC.addEventListener('pointerdown', e => { if (e.button) return; bigC.setPointerCapture(e.pointerId); const p = at(e); if (!V.ptr.size) { V.moved = 0; V.trail = []; } V.ptr.set(e.pointerId, p); V.vx = V.vz = 0; V.glide = V.on = null; V.to = V.k; V.pinch = V.ptr.size === 2 ? grip() : null; V.from = p; });
+  const freeBig = () => { V.ptr.clear(); V.pinch = V.from = null; V.trail = []; bigC.classList.remove('drag'); };   // let go of every finger: no tap, no pin, no glide
+  bigC.addEventListener('pointerdown', e => { if (e.button) return; if (e.isPrimary) freeBig(); bigC.setPointerCapture(e.pointerId); const p = at(e); if (!V.ptr.size) { V.moved = 0; V.trail = []; } V.ptr.set(e.pointerId, p); V.vx = V.vz = 0; V.glide = V.on = null; V.to = V.k; V.pinch = V.ptr.size === 2 ? grip() : null; V.from = p; });
   bigC.addEventListener('pointermove', e => { const o = V.ptr.get(e.pointerId); if (!o) return; const p = at(e), dx = p[0] - o[0], dy = p[1] - o[1]; V.ptr.set(e.pointerId, p); V.moved += Math.hypot(dx, dy);
     if (V.ptr.size > 1) { V.moved = 99; const g = V.pinch ||= grip(), n = grip(); V.k = V.to = clamp(g.k * n.d / g.d, kMin(), K1); V.x = g.w[0] - (n.m[0] - V.w / 2) / V.k; V.z = g.w[1] - (n.m[1] - V.h / 2) / V.k; hold(); V.dirty = true; V.from = null; return; }
     if (V.moved < (e.pointerType === 'mouse' ? 4 : 8)) return; bigC.classList.add('drag'); const f = V.from || o; V.from = null; V.x -= (p[0] - f[0]) / V.k; V.z -= (p[1] - f[1]) / V.k; hold(); V.dirty = true; V.trail.push([performance.now(), p[0], p[1]]); if (V.trail.length > 12) V.trail.shift(); });
-  const endBig = e => { if (!V.ptr.delete(e.pointerId)) return; V.pinch = null; if (V.ptr.size) return; bigC.classList.remove('drag'); if (e.type === 'pointercancel') return; const now = performance.now(), p = at(e);
+  const endBig = e => { if (!V.ptr.delete(e.pointerId)) return; V.pinch = null; if (V.ptr.size) return; bigC.classList.remove('drag'); if (e.type !== 'pointerup') return; const now = performance.now(), p = at(e);
     if (V.moved < (e.pointerType === 'mouse' ? 4 : 8)) { if (V.tap && now - V.tap.t < 330 && Math.hypot(V.tap.x - p[0], V.tap.y - p[1]) < 26) { V.tap = null; drop(null); return zoomTo(V.to * 1.9, ...p); } V.tap = { t: now, x: p[0], y: p[1] }; return pinAt(...p); }
-    const a = V.trail.find(q => now - q[0] < 90), z = V.trail.at(-1); if (a && z && !calm.matches && now - z[0] < 50 && z[0] - a[0] > 8) { const f = 1000 / (z[0] - a[0]); V.vx = clamp((z[1] - a[1]) * f, -2600, 2600); V.vz = clamp((z[2] - a[2]) * f, -2600, 2600); } }; bigC.addEventListener('pointerup', endBig); bigC.addEventListener('pointercancel', endBig);
+    const a = V.trail.find(q => now - q[0] < 90), z = V.trail.at(-1); if (a && z && !calm.matches && now - z[0] < 50 && z[0] - a[0] > 8) { const f = 1000 / (z[0] - a[0]); V.vx = clamp((z[1] - a[1]) * f, -2600, 2600); V.vz = clamp((z[2] - a[2]) * f, -2600, 2600); } }; bigC.addEventListener('pointerup', endBig); bigC.addEventListener('pointercancel', endBig); bigC.addEventListener('lostpointercapture', endBig);
   bigC.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); zoomTo(V.to * Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * (e.ctrlKey ? .008 : .0024)), ...at(e)); }, { passive: false });
   $('mapin').onclick = () => zoomTo(V.to * 1.6); $('mapout').onclick = () => zoomTo(V.to / 1.6); $('mapme').onclick = () => { const p = where(); glideTo(p.x, p.z, Math.max(V.k, 1.5)); };
   addEventListener('keydown', e => { if (!V.shown || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^Arrow/.test(c)) { V.keys.add(c); V.glide = null; } else if (c === 'Equal' || c === 'NumpadAdd' || e.key === '+') zoomTo(V.to * 1.35); else if (c === 'Minus' || c === 'NumpadSubtract' || e.key === '-') zoomTo(V.to / 1.35); else if (c === 'Enter' && e.target === bigC) { pinAt(V.w / 2, V.h / 2); $('mapgo').focus(); } else return; e.preventDefault(); });
-  addEventListener('keyup', e => V.keys.delete(e.code)); addEventListener('blur', () => V.keys.clear()); addEventListener('resize', () => { M.size = true; if (V.shown) fitBig(); });
+  addEventListener('keyup', e => V.keys.delete(e.code)); addEventListener('blur', () => { V.keys.clear(); freeMini(); freeBig(); }); addEventListener('pagehide', () => { freeMini(); freeBig(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { freeMini(); freeBig(); } }); addEventListener('resize', () => { M.size = true; if (V.shown) fitBig(); });
 
   // ---- the pin: what is here, and a button to go there
   const card = $('mappin'), drop = p => { V.pin = p; card.hidden = !p; if (p) { card.firstElementChild.textContent = p.n; V.box = 0; } V.dirty = true; };
@@ -205,7 +208,7 @@ export function createMap({ H, G, B, world, land, plants, props, signs, renderer
     },
     show() { prep(); V.shown = true; V.w = 0; fitBig(); const p = where(); V.x = p.x; V.z = p.z; V.k = V.to = clamp(small ? 1.15 : 1.5, kMin(), K1); V.on = V.glide = null; V.vx = V.vz = 0; hold(); drop(null); V.dirty = true; },
     mark(x, z, n) { V.x = x; V.z = z; hold(); drop({ x, z, n }); },   // put the pin on a named place
-    hide() { V.shown = false; V.ptr.clear(); V.keys.clear(); drop(null); M.was = ''; },
+    hide() { V.shown = false; freeBig(); V.keys.clear(); drop(null); M.was = ''; },
     dbg: { V, M, air, toS, toW, names: () => names, tags: () => tags },
   };
 }
