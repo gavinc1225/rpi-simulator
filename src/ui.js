@@ -33,7 +33,7 @@ export function createUi({ store, opt, touch, onOpt, onLook, onOpen, onClose, to
   const LAB = { build: 'Build', height: 'Height', hairStyle: 'Style', top: 'Top', bottom: 'Bottoms', shoes: 'Shoes', hat: 'Hat', extra: 'Extra', bag: 'Bag' };
   // colours: [key in the look, label on the row, set in COLORS, what a screen reader hears]
   const SKIN = ['cSkin', 'Skin', 'skin', 'Skin'], HAIR = ['cHair', 'Colour', 'hair', 'Hair colour'], TOP = ['cTop', 'Colour', 'cloth', 'Top colour'], TRIM = ['cTrim', 'Accent', 'cloth', 'Accent colour'], LEGS = ['cBottom', 'Colour', 'legs', 'Bottoms colour'], SHOE = ['cShoes', 'Colour', 'shoes', 'Shoe colour'], BAG = ['cBag', 'Colour', 'cloth', 'Bag colour'];
-  const GROUPS = { Body: ['build', 'height', SKIN], Hair: ['hairStyle', HAIR], Clothes: ['top', TOP, TRIM, 'bottom', LEGS], Shoes: ['shoes', SHOE], Extras: ['hat', 'extra', 'bag', BAG] };
+  const GROUPS = { Body: ['build', 'height', SKIN], Hair: ['hairStyle', HAIR], Top: ['top', TOP, TRIM], Bottoms: ['bottom', LEGS], Shoes: ['shoes', SHOE], Extras: ['hat', 'extra', 'bag', BAG] };
   GROUPS.Extras.push(...Object.keys(CHOICES).filter(k => !Object.values(GROUPS).flat().includes(k)));   // anything new in CHOICES turns up here by itself
   // shuffle takes clothes that go together: top, accent, bottoms, shoes, bag
   const PALETTES = [['#c8283c', '#f2eee6', '#4a5a74', '#f3eee4', '#2f3238'], ['#33496b', '#f2eee6', '#c9bda4', '#8a6a4c', '#7a5640'], ['#4f7452', '#f2eee6', '#33363c', '#8a6a4c', '#7a5640'], ['#db7b3c', '#7a5640', '#2f3a4e', '#8a6a4c', '#4f7452'],
