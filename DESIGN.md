@@ -90,7 +90,7 @@ Asked for on 2026-12-22: "synced to the local time at RPI so it realistic ... al
 ## Round 6: the stamp passport
 
 - **For**: current students first, prospective ones too. The user wrote the eight stamps and their tasks; traditions are now in.
-- **Never interrupts**: a prompt appears near a stamp, nothing opens by itself. The memorial is quiet: no pop-up, no postmark, just the page.
+- **Never interrupts**: a prompt appears near a stamp, nothing opens by itself. The memorial is quiet: no pop-up, just the page. It gets the red postmark like the others (user, 24 December 2026).
 - **Facts**: every claim was read on the page it links to. The 163 steps come from the restoration architects only; the West Hall cables from Wikipedia, worded as folklore. Archives: 28 names on the World War plaque of 29 who died.
 - **Not known**: which of the four tablets on the Approach's lamp wall is the World War one (the photo is too small to read), so the game does not say. The Field House's seating plan and entrance are guessed from one 2014 photo; the visiting team is nobody in particular.
 - **Invented for play**: the cables behind West Hall (tagged NOT LOAD-BEARING), the outdoor ballot table (the real polls are inside the Union, Commons and the DCC), the ballot's candidates.
@@ -180,3 +180,7 @@ Three empty places the user pointed out south of the AS&RC. `src/sports.js` puts
 `src/works.js`. The Darrin end copies a photo by a student: a 1.8 m fence with black screening (the chain link is left out: the user wanted it less detailed), orange feet, a slim cone with "WALK PATH TO DCC/JEC" and an arrow to the stair down to the court, which is the way round. The yellow and black tape was asked for by the user and is not in the photo.
 Background: The Polytechnic's February 2026 interviews with Mark Hampton (JEC Bridge repairs went deeper than expected and were delayed by the cold; this walkway, its "twin", was to be closed after graduation and replaced over the summer) and RPI's notice of a new DCC stairway craned in on 24 November 2026. No source gives a reopening date.
 Guessed: the Jonsson end (orange mesh, "Bridge closed" sign) and everything between the fences. The tall fence stops you unless you jump; the orange mesh is low enough that the player climbs it by themselves, as with any parapet. Rail kind 4 is orange safety mesh. When it reopens, take `WORKS` out of `src/campus.js`.
+
+## Visitor counter, 24 December 2026
+"1,204 visitors · 3 playing now" on the title screen and in the menu, nowhere over the game itself. `src/visitors.js` asks `api/players.js` (a Vercel function), which keeps the numbers in an Upstash Redis store. A visitor is a browser, counted once. Playing now means a visible page past the title screen, heard from in the last 2.5 minutes; it asks once a minute.
+No personal data: a total and random page numbers. Without the store, or offline, the line stays empty. Work on localhost isn't counted (`?count` turns it on), and test copies of the site on Vercel keep a separate count. Hidden on the title screen of a phone held sideways, where it pushed the map credit off the page.

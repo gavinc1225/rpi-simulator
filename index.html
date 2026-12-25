@@ -77,12 +77,13 @@ body:has(#menu:not([hidden])) #hud > :not(#toast) { visibility: hidden; } .panel
   <div id="words"><div id="tophead"><h1>RPI <br>Simulator</h1><p>Walk, ride and swing across campus, at whatever hour it is in Troy.</p></div>
     <div id="foot"><div id="note"><div id="yr"></div><p id="say"></p></div><div id="years" role="group" aria-label="Dates in RPI’s history"></div>
       <div id="status" role="status">Loading the campus</div><div class="start"><button id="go">Start</button><button id="tlook" class="more">Your character</button><button id="tkeys" class="more">Controls</button></div>
+      <div class="count"></div>
       <div class="credit">Unofficial fan project, not affiliated with Rensselaer. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, some buildings Microsoft (ODbL). Elevation and LiDAR: USGS 3DEP.</div></div></div></div>
 <div id="big" class="sheet" role="dialog" aria-label="Map" hidden><div><canvas id="bigmap" tabindex="0" role="application" aria-label="Map of the campus. Arrow keys move, plus and minus zoom, Enter marks the middle."></canvas>
   <button class="close">Back</button><div id="mapzoom"><button id="mapin" aria-label="Zoom in">+</button><button id="mapout" aria-label="Zoom out">−</button><button id="mapme">Find me</button></div>
   <div id="mapfoot"><span id="mapscale" aria-label="Scale"></span><span>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span></div>
   <div id="mappin" role="group" aria-label="Chosen place" hidden><b role="status"></b><button id="mapgo">Go here</button></div></div></div>
-<div id="menu" class="panel" role="dialog" aria-label="Menu" hidden><h2>Menu</h2>
+<div id="menu" class="panel" role="dialog" aria-label="Menu" hidden><h2>Menu</h2><div class="count"></div>
   <div class="tabs" role="tablist"><button role="tab" data-t="controls">Controls</button><button role="tab" data-t="settings">Settings</button></div>
   <div class="tab scroll" id="tab-controls"><div id="binds"></div><button id="resetkeys" class="soft" style="margin-top:14px">Reset all keys</button></div>
   <div class="tab scroll" id="tab-settings" hidden>
