@@ -30,7 +30,7 @@ import { createPassport } from './passport.js';
 import { inside, area } from './geom.js';
 import { STYLES } from './styles.js';
 import { sheet } from './sheet.js';
-import { createVisitors } from './visitors.js';
+import { visitors } from './visitors.js';
 const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches || qs.has('touch'), small = touch && Math.min(screen.width, screen.height) < 900;
 const store = { get: (k, d) => { try { return localStorage.getItem('gh-' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('gh-' + k, v); } catch { /* private mode */ } } };
 const Q = { lite: { px: .48e6, dpr: 1, shadow: 768, sr: 48, every: 6, grass: 7000, grassR: 26, flowers: 1400, nearTrees: 32, near: 20, people: 100, cars: 220, detail: 25, light: 160, blades: .45, props: .55 }, low: { px: .75e6, dpr: 1, shadow: 1024, sr: 70, every: 3, grass: 7000, grassR: 26, flowers: 1400, nearTrees: 48, near: 26, people: 150, cars: 300, detail: 40, light: 320, blades: 1, props: .75 }, medium: { px: 1.5e6, dpr: 1.5, shadow: 1536, sr: 95, every: 2, grass: 20000, grassR: 38, flowers: 4200, nearTrees: 80, near: 50, people: 230, cars: 420, detail: 65, light: 700, blades: 1, props: 1 }, high: { px: 2.8e6, dpr: 2, shadow: 2048, sr: 120, every: 1, grass: 38000, grassR: 48, flowers: 7500, nearTrees: 120, near: 90, people: 300, cars: 560, detail: 90, light: 1500, blades: 1, props: 1.4 } };
@@ -137,8 +137,8 @@ async function main() {
     renderer.render(scene, camera); map.update(dt, !titleOn); view.update(dt); if (!titleOn) { spot.update(dt); place(performance.now()); prompts(); hud(); }
   }
   await stage('Waiting for the light'); await renderer.compileAsync(scene, camera).catch(() => {}); player.update(.016); frame(.016); clearTimeout(slow);
-  const visitors = createVisitors(store, () => !titleOn);
-  const play = () => { if (!titleOn) return; titleOn = false; visitors.ask(); toast(touch ? 'Left thumb walks, right thumb looks.' : 'Click the view to look around, hold the left button to swing.'); sheet.lift(); $('hud').hidden = false; if (touch) { $('touch').hidden = false; $('keys').hidden = true; } ui.hints('ground'); canvas.focus(); showPlace('Rensselaer'); seen.set("'86 Field", performance.now()); };
+  visitors(store);
+  const play = () => { if (!titleOn) return; titleOn = false; toast(touch ? 'Left thumb walks, right thumb looks.' : 'Click the view to look around, hold the left button to swing.'); sheet.lift(); $('hud').hidden = false; if (touch) { $('touch').hidden = false; $('keys').hidden = true; } ui.hints('ground'); canvas.focus(); showPlace('Rensselaer'); seen.set("'86 Field", performance.now()); };
   sheet.ready(); $('go').onclick = play; $('go').focus({ preventScroll: true });
   if (qs.has('hold') || qs.has('debug')) window.game = { racks, pass, ui, map, spot, view, orbit, col, cars, folk, player, B, H, G, world, vccRec, rooms, enter, leave, play, frame, renderer, dbg, camera, travel, stats: { ...B.stats, ...plants.stats, ...props.stats, ...zoo.counts, students: build.students }, clock, setTime: t => clock.set(t), level: () => [level, +scale.toFixed(2)], setLevel, step(n = 1, dt = 1 / 30) { for (let i = 0; i < n; i++) frame(dt); }, hold(v) { renderer.setAnimationLoop(v ? null : loop); },
     bench(n = 40) { const gl = renderer.getContext(), px = new Uint8Array(4), t = []; for (let i = 0; i < n + 4; i++) { const a = performance.now(); frame(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 3) t.push(performance.now() - a); } t.sort((a, b) => a - b); return { ms: +t[n >> 1].toFixed(1), p90: +t[n * .9 | 0].toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, px: [renderer.domElement.width, renderer.domElement.height], err: gl.getError() }; } };

@@ -1,6 +1,6 @@
-// players.js: how many people have visited, and how many are playing now. Runs on Vercel; the numbers live in a Redis store (Upstash).
-// Nothing personal is kept: a total, and random page numbers that are dropped 2.5 minutes after they were last heard from.
-const env = process.env, AWAY = 150_000;
+// players.js: how many people have visited, and how many are online: heard from in the last five minutes. Runs on Vercel; the numbers live in a Redis store (Upstash).
+// Nothing personal is kept: a total, and random numbers, one per browser, dropped five minutes after they were last heard from.
+const env = process.env, AWAY = 300_000;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 export async function POST(req) {
