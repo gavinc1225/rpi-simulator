@@ -13,7 +13,7 @@ export function createPassport({ store, S, player, H, G, clock, map, vccRec, tou
   const by = Object.fromEntries(STAMPS.map(s => [s.id, s])), count = () => Object.keys(got).length, seen = new Set(); let page = null;
 
   // ---- one postage stamp: empty outline until it is earned
-  const stamp = s => { const f = el('span', 'ps' + (got[s.id] ? '' : ' empty')), i = el('span', 'in'); if (got[s.id]) { const im = el('img'); im.src = `img/stamps/${s.id}-s.jpg`; im.alt = ''; im.width = 128; im.height = 145; i.append(im); } else i.append(el('b', '', s.y)); f.append(i); const c = el('span', 'cap'); c.append(el('b', '', got[s.id] ? s.y : ''), el('i', '', got[s.id] ? 'RPI Simulator' : '')); f.append(c); const w = el('span', 'pw'); w.append(f); if (got[s.id] && !s.quiet) w.append(postmark(got[s.id])); return w; };
+  const stamp = s => { const f = el('span', 'ps' + (got[s.id] ? '' : ' empty')), i = el('span', 'in'); if (got[s.id]) { const im = el('img'); im.src = `img/stamps/${s.id}-s.jpg`; im.alt = ''; im.width = 128; im.height = 145; i.append(im); } else i.append(el('b', '', s.y)); f.append(i); const c = el('span', 'cap'); c.append(el('b', '', got[s.id] ? s.y : ''), el('i', '', got[s.id] ? 'RPI Simulator' : '')); f.append(c); const w = el('span', 'pw'); w.append(f); if (got[s.id]) w.append(postmark(got[s.id])); return w; };
   const badge = () => { $('passbtn').textContent = `Passport ${count()}/${STAMPS.length}`; };
 
   // ---- handing one out
