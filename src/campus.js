@@ -6,6 +6,7 @@ import { VZ } from './ground.js';
 import { site, style, PAT, mul } from './kit.js';
 import { WEST, OUTDOORS } from './campus-west.js';
 import { PLAZA, WALKWAY } from './plaza.js';
+import { WORKS } from './works.js';
 import { SHOPS } from './shops.js';
 import { HIGHLAND } from './highland.js';
 import { COURT } from './court.js';
@@ -109,7 +110,7 @@ const CORE = {
 export const CAMPUS = { ...CORE, ...WEST, ...PLAZA, ...SHOPS, ...HIGHLAND };
 
 export function STRUCTURES(kit) {
-  OUTDOORS(kit); WALKWAY(kit); COURT(kit);
+  OUTDOORS(kit); WALKWAY(kit); COURT(kit); WORKS(kit);
   { // ---- the footbridge over 15th Street (28:15-29:20): cambered steel girders, caged walkway, concrete abutments
     const k = kit(184, 107), S = site(k, 163.6, 103.2, .9782, .2076), L = 39.6, e0 = Y(9.15), e1 = Y(9.2), up = 1.35, f = s => { const q = Math.min(1, Math.max(0, s / L)); return e0 + (e1 - e0) * q + up * (1 - (2 * q - 1) ** 2); }, w = 1.75, n = 18;
     for (let i = 0; i < n; i++) { const a = L * i / n, b = L * (i + 1) / n, ya = f(a), yb = f(b), q = (s, y, t) => [s, y, t]; S.face('#c4b8a4', q(a, ya, -w), q(b, yb, -w), q(b, yb, w), q(a, ya, w), [0, 1, 0]); S.face('#5b4f48', q(a, ya - .35, -w), q(b, yb - .35, -w), q(b, yb - .35, w), q(a, ya - .35, w), [0, -1, 0]);

@@ -24,7 +24,7 @@ export function site(k, x, z, ux = 1, uz = 0) {
     // polygon [[a, y]...] extruded: axis 't' draws it on an east-west plane from t0 to t1, axis 's' on a north-south plane from s0 to s1
     prism(col, pts, axis, d0, d1, pat = 7) { const sh = new THREE.Shape(pts.map(q => new THREE.Vector2(axis === 't' ? q[0] : -q[0], q[1]))), g = new THREE.ExtrudeGeometry(sh, { depth: d1 - d0, bevelEnabled: false }); if (axis === 't') g.translate(0, 0, d0); else g.rotateY(Math.PI / 2).translate(d0, 0, 0); return S.geo(col, g, 0, pat); },
     arch(w, spring, rise, y, at = 0, n = 10) { const a = [[at - w / 2, y], [at + w / 2, y]]; for (let i = 0; i <= n; i++) { const q = Math.PI * i / n; a.push([at + Math.cos(q) * w / 2, y + spring + Math.sin(q) * rise]); } return a; },
-    // railing or mesh: a single textured strip per run. kind 0 pipe rails, 1 pickets, 2 mesh, 3 chain link
+    // railing or mesh: a single textured strip per run. kind 0 pipe rails, 1 pickets, 2 mesh, 3 chain link, 4 orange safety mesh
     rail(col, pts, y, h = 1.05, kind = 0, gap = 1.6) { const Y = typeof y === 'function' ? y : (s, t, i) => Array.isArray(y) ? y[i] : y, c = C(col); for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = N((b[1] - a[1]) / L, 0, -(b[0] - a[0]) / L), ya = Y(a[0], a[1], i), yb = Y(b[0], b[1], i + 1), q = (s, u, v) => R.v([p(...s)[0], (s === a ? ya : yb) + v, p(...s)[1]], n, c, u, v, h, 3, [gap, kind, 0, 0]); q(a, 0, 0); q(b, L, 0); q(b, L, h); q(a, 0, 0); q(b, L, h); q(a, 0, h); } return S; },
     solid(s0, s1, t0, t1, y0, y1, o = {}) { return solid([ring(s0, s1, t0, t1)], y0, y1, o); },
     // a walkable sloping slab: height comes from f(s, t)
